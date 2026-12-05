@@ -11,6 +11,7 @@ import {
   ReceiptIndianRupee,
   Search,
   StickyNote,
+  TrendingUp,
   UserCheck,
 } from 'lucide-react';
 import { BillDetailsModal } from '../components/pos/BillDetailsModal';
@@ -40,6 +41,8 @@ export const TransactionsPage: React.FC = () => {
     totalBank: 0,
     totalCareOf: 0,
     grandTotal: 0,
+    totalCost: 0,
+    totalProfit: 0,
     billCount: 0,
     cashBillCount: 0,
     upiBillCount: 0,
@@ -205,8 +208,8 @@ export const TransactionsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 4 Fund Channel Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* 5 Summary Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-[11px] font-bold uppercase">Total Sales</span>
@@ -216,6 +219,23 @@ export const TransactionsPage: React.FC = () => {
             {formatINR(summary.grandTotal)}
           </p>
           <p className="text-xs text-slate-500 mt-1">{summary.billCount} completed bills</p>
+        </div>
+
+        <div className="bg-emerald-50/85 p-4 rounded-3xl border border-emerald-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-emerald-800">
+            <span className="text-[11px] font-bold uppercase">Total Profit</span>
+            <TrendingUp className="w-5 h-5 text-emerald-700" />
+          </div>
+          <p
+            className={`text-2xl font-extrabold mt-1.5 ${
+              (summary.totalProfit ?? 0) >= 0 ? 'text-emerald-950' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(summary.totalProfit ?? 0)}
+          </p>
+          <p className="text-xs text-emerald-700 mt-1">
+            Item cost: {formatINR(summary.totalCost ?? 0)}
+          </p>
         </div>
 
         <div className="bg-teal-50/80 p-4 rounded-3xl border border-teal-200/80 shadow-xs">
@@ -415,6 +435,16 @@ export const TransactionsPage: React.FC = () => {
                   <p className="text-lg font-extrabold text-slate-900">
                     {formatINR(bill.grandTotal)}
                   </p>
+                  {bill.status === 'COMPLETED' && (
+                    <p
+                      className={`text-xs font-bold ${
+                        (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      Profit: {(bill.totalProfit ?? 0) >= 0 ? '+' : ''}
+                      {formatINR(bill.totalProfit ?? 0)}
+                    </p>
+                  )}
                   {bill.billDiscount > 0 && (
                     <p className="text-[11px] text-rose-600">
                       Disc: -{formatINR(bill.billDiscount)}

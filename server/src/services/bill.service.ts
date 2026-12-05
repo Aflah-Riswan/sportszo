@@ -12,6 +12,10 @@ import { IBillService } from '../types/service.types';
 import { BadRequestError, NotFoundError } from '../utils/appError';
 import { formatBillDatePrefix } from '../utils/codeGenerator';
 
+function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
 export class BillService implements IBillService {
   constructor(
     private readonly billRepo: IBillRepository,
@@ -52,37 +56,6 @@ export class BillService implements IBillService {
   }
 
   async createBill(dto: CreateBillDto, ownerId: string, ownerName: string): Promise<IBill> {
-    const computedItems: IBillItem[] = dto.items.map((item) => {
-      const gross = item.quantity * item.unitPrice;
-      const discount = Math.min(gross, item.itemDiscount ?? 0);
-      const lineTotal = Math.max(0, gross - discount);
-
-      return {
-        productId: item.productId,
-        variantId: item.variantId,
-        productName: item.productName,
-        variantLabel: item.variantLabel || 'Standard',
-        sku: item.sku,
-        barcode: item.barcode,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        itemDiscount: discount,
-        lineTotal,
-        isCustomItem: item.isCustomItem,
-        customNote: item.customNote,
-      };
-    });
-
-    const subtotal = computedItems.reduce((acc, it) => acc + it.lineTotal, 0);
-    const billDiscount = Math.min(subtotal, dto.billDiscount ?? 0);
-    const grandTotal = Math.max(0, subtotal - billDiscount);
-
-    const paymentBreakdown = this.normalizePaymentBreakdown(
-      dto.paymentMethod,
-      grandTotal,
-      dto.paymentBreakdown
-    );
-
     const deductedItems: Array<{
       variantId: string;
       productId: string;
@@ -92,32 +65,77 @@ export class BillService implements IBillService {
     }> = [];
 
     try {
-      for (const item of computedItems) {
-        if (!item.variantId || item.isCustomItem) continue;
+      const computedItems: IBillItem[] = [];
 
-        const existingVariant = await this.variantRepo.findById(item.variantId);
-        if (!existingVariant) {
-          throw new NotFoundError(`Variant not found for "${item.productName}"`);
-        }
+      for (const item of dto.items) {
+        const gross = item.quantity * item.unitPrice;
+        const discount = Math.min(gross, item.itemDiscount ?? 0);
+        const lineTotal = roundMoney(Math.max(0, gross - discount));
 
-        const updatedVariant = await this.variantRepo.adjustStockAtomic(
-          item.variantId,
-          -item.quantity
-        );
-        if (!updatedVariant) {
-          throw new BadRequestError(
-            `Insufficient stock for ${item.productName} (${item.variantLabel}). Available: ${existingVariant.stockQty}`
+        let unitCost = Math.max(0, item.costPrice ?? 0);
+
+        if (item.variantId && !item.isCustomItem) {
+          const existingVariant = await this.variantRepo.findById(item.variantId);
+          if (!existingVariant) {
+            throw new NotFoundError(`Variant not found for "${item.productName}"`);
+          }
+
+          unitCost = Math.max(0, existingVariant.costPrice ?? 0);
+
+          const updatedVariant = await this.variantRepo.adjustStockAtomic(
+            item.variantId,
+            -item.quantity
           );
+          if (!updatedVariant) {
+            throw new BadRequestError(
+              `Insufficient stock for ${item.productName} (${item.variantLabel}). Available: ${existingVariant.stockQty}`
+            );
+          }
+
+          deductedItems.push({
+            variantId: item.variantId,
+            productId: existingVariant.productId,
+            quantity: item.quantity,
+            previousStock: existingVariant.stockQty,
+            newStock: updatedVariant.stockQty,
+          });
         }
 
-        deductedItems.push({
+        const lineCost = roundMoney(unitCost * item.quantity);
+        const lineProfit = roundMoney(lineTotal - lineCost);
+
+        computedItems.push({
+          productId: item.productId,
           variantId: item.variantId,
-          productId: existingVariant.productId,
+          productName: item.productName,
+          variantLabel: item.variantLabel || 'Standard',
+          sku: item.sku,
+          barcode: item.barcode,
           quantity: item.quantity,
-          previousStock: existingVariant.stockQty,
-          newStock: updatedVariant.stockQty,
+          unitPrice: item.unitPrice,
+          costPrice: unitCost,
+          itemDiscount: discount,
+          lineTotal,
+          lineCost,
+          lineProfit,
+          isCustomItem: item.isCustomItem,
+          customNote: item.customNote,
         });
       }
+
+      const subtotal = roundMoney(computedItems.reduce((acc, it) => acc + it.lineTotal, 0));
+      const billDiscount = Math.min(subtotal, dto.billDiscount ?? 0);
+      const grandTotal = roundMoney(Math.max(0, subtotal - billDiscount));
+      const totalCost = roundMoney(
+        computedItems.reduce((acc, it) => acc + (it.lineCost ?? 0), 0)
+      );
+      const totalProfit = roundMoney(grandTotal - totalCost);
+
+      const paymentBreakdown = this.normalizePaymentBreakdown(
+        dto.paymentMethod,
+        grandTotal,
+        dto.paymentBreakdown
+      );
 
       const datePrefix = formatBillDatePrefix();
       const seq = await this.billRepo.getNextBillSequence(datePrefix);
@@ -129,6 +147,8 @@ export class BillService implements IBillService {
         subtotal,
         billDiscount,
         grandTotal,
+        totalCost,
+        totalProfit,
         paymentMethod: dto.paymentMethod,
         paymentBreakdown,
         ...(dto.paymentMethod === 'CARE_OF'

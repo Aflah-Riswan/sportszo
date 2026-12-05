@@ -9,6 +9,7 @@ export const billItemInputSchema = z.object({
   barcode: z.string().trim().max(80).optional(),
   quantity: z.number().int().min(1, 'Quantity must be at least 1'),
   unitPrice: z.number().min(0, 'Unit price cannot be negative'),
+  costPrice: z.number().min(0).optional(),
   itemDiscount: z.number().min(0).default(0),
   isCustomItem: z.boolean().default(false),
   customNote: z.string().trim().max(240).optional(),

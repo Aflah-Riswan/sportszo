@@ -106,6 +106,7 @@ export interface DailyTrendPoint {
   date: string;
   label: string;
   salesTotal: number;
+  profitTotal: number;
   expenseTotal: number;
   cashTotal: number;
   upiTotal: number;
@@ -131,12 +132,14 @@ export interface IAnalyticsService {
       variantLabel: string;
       totalQty: number;
       totalRevenue: number;
+      totalProfit: number;
     }>;
     ownerWiseSales: Array<{
       ownerId: string;
       ownerName: string;
       billCount: number;
       totalSales: number;
+      totalProfit: number;
       cashTotal: number;
       upiTotal: number;
       bankTotal: number;

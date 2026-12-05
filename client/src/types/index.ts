@@ -65,8 +65,11 @@ export interface BillItem {
   barcode?: string;
   quantity: number;
   unitPrice: number;
+  costPrice?: number;
   itemDiscount: number;
   lineTotal: number;
+  lineCost?: number;
+  lineProfit?: number;
   isCustomItem: boolean;
   customNote?: string;
 }
@@ -86,6 +89,8 @@ export interface Bill {
   subtotal: number;
   billDiscount: number;
   grandTotal: number;
+  totalCost?: number;
+  totalProfit?: number;
   paymentMethod: PaymentMethod;
   paymentBreakdown: PaymentBreakdown;
   careOfOwnerId?: string;
@@ -112,6 +117,8 @@ export interface PaymentChannelSummary {
   totalBank: number;
   totalCareOf: number;
   grandTotal: number;
+  totalCost?: number;
+  totalProfit?: number;
   billCount: number;
   cashBillCount: number;
   upiBillCount: number;
@@ -158,6 +165,7 @@ export interface CartItem {
   quantity: number;
   maxStock?: number;
   unitPrice: number;
+  costPrice?: number;
   itemDiscount: number;
   isCustomItem: boolean;
   customNote?: string;
@@ -180,12 +188,14 @@ export interface DashboardMetrics {
     variantLabel: string;
     totalQty: number;
     totalRevenue: number;
+    totalProfit?: number;
   }>;
   ownerWiseSales: Array<{
     ownerId: string;
     ownerName: string;
     billCount: number;
     totalSales: number;
+    totalProfit?: number;
     cashTotal: number;
     upiTotal: number;
     bankTotal: number;
@@ -225,6 +235,7 @@ export interface DailyTrendPoint {
   date: string;
   label: string;
   salesTotal: number;
+  profitTotal?: number;
   expenseTotal: number;
   cashTotal: number;
   upiTotal: number;

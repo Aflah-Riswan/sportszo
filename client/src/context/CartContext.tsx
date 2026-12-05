@@ -31,6 +31,7 @@ interface CartContextValue {
     productName: string;
     variantLabel?: string;
     unitPrice: number;
+    costPrice?: number;
     quantity: number;
     customNote?: string;
   }) => void;
@@ -95,6 +96,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             quantity: 1,
             maxStock: product.isCustomService ? undefined : variant.stockQty,
             unitPrice: variant.sellingPrice,
+            costPrice: variant.costPrice,
             itemDiscount: 0,
             isCustomItem: product.isCustomService,
             customNote,
@@ -110,6 +112,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       productName: string;
       variantLabel?: string;
       unitPrice: number;
+      costPrice?: number;
       quantity: number;
       customNote?: string;
     }) => {
@@ -122,6 +125,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           variantLabel: item.variantLabel || 'Custom Item',
           quantity: Math.max(1, item.quantity),
           unitPrice: Math.max(0, item.unitPrice),
+          costPrice: item.costPrice !== undefined ? Math.max(0, item.costPrice) : undefined,
           itemDiscount: 0,
           isCustomItem: true,
           customNote: item.customNote,

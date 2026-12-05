@@ -83,6 +83,7 @@ export interface CreateBillDto {
     barcode?: string;
     quantity: number;
     unitPrice: number;
+    costPrice?: number;
     itemDiscount: number;
     isCustomItem: boolean;
     customNote?: string;

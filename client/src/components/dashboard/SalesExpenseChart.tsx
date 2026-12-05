@@ -45,6 +45,10 @@ export const SalesExpenseChart: React.FC<SalesExpenseChartProps> = ({
               <span className="w-3 h-3 rounded-sm bg-sky-500 inline-block" />
               Sales
             </span>
+            <span className="flex items-center gap-1.5 text-emerald-700">
+              <span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" />
+              Profit
+            </span>
             <span className="flex items-center gap-1.5 text-rose-600">
               <span className="w-3 h-3 rounded-sm bg-rose-400 inline-block" />
               Expenditure
@@ -63,6 +67,9 @@ export const SalesExpenseChart: React.FC<SalesExpenseChartProps> = ({
                 <span className="text-sky-700">
                   Sales: {formatINR(activePoint.salesTotal)}
                 </span>
+                <span className="text-emerald-700">
+                  Profit: {formatINR(activePoint.profitTotal ?? 0)}
+                </span>
                 <span className="text-rose-600">
                   Expense: {formatINR(activePoint.expenseTotal)}
                 </span>
@@ -74,7 +81,7 @@ export const SalesExpenseChart: React.FC<SalesExpenseChartProps> = ({
             </>
           ) : (
             <span className="text-slate-500">
-              Hover or tap any day column to see Hand Cash, QR Code &amp; Expenditure details.
+              Hover or tap any day column to see Sales, Profit &amp; Expenditure details.
             </span>
           )}
         </div>
@@ -83,6 +90,7 @@ export const SalesExpenseChart: React.FC<SalesExpenseChartProps> = ({
         <div className="relative h-56 flex items-end justify-between gap-1.5 sm:gap-3 pt-4 pb-2 border-b border-slate-200 overflow-x-auto no-scrollbar">
           {weeklyTrend.map((day, idx) => {
             const salesHeight = Math.round((day.salesTotal / maxVal) * 100);
+            const profitHeight = Math.round((Math.max(0, day.profitTotal ?? 0) / maxVal) * 100);
             const expHeight = Math.round((day.expenseTotal / maxVal) * 100);
             const isHovered = hoveredIdx === idx;
 
@@ -99,15 +107,25 @@ export const SalesExpenseChart: React.FC<SalesExpenseChartProps> = ({
                 <div className="w-full flex-1 flex items-end justify-center gap-1 px-0.5">
                   <div
                     style={{ height: `${Math.max(day.salesTotal > 0 ? 6 : 2, salesHeight)}%` }}
-                    className={`w-full max-w-[20px] rounded-t-lg transition-all duration-300 ${
+                    className={`w-full max-w-[16px] rounded-t-lg transition-all duration-300 ${
                       day.salesTotal > 0
                         ? 'bg-gradient-to-t from-sky-600 to-indigo-400 shadow-xs'
                         : 'bg-slate-200'
                     }`}
                   />
                   <div
+                    style={{
+                      height: `${Math.max((day.profitTotal ?? 0) > 0 ? 6 : 2, profitHeight)}%`,
+                    }}
+                    className={`w-full max-w-[16px] rounded-t-lg transition-all duration-300 ${
+                      (day.profitTotal ?? 0) > 0
+                        ? 'bg-gradient-to-t from-emerald-600 to-teal-400 shadow-xs'
+                        : 'bg-slate-200'
+                    }`}
+                  />
+                  <div
                     style={{ height: `${Math.max(day.expenseTotal > 0 ? 6 : 2, expHeight)}%` }}
-                    className={`w-full max-w-[20px] rounded-t-lg transition-all duration-300 ${
+                    className={`w-full max-w-[16px] rounded-t-lg transition-all duration-300 ${
                       day.expenseTotal > 0
                         ? 'bg-gradient-to-t from-rose-500 to-rose-300 shadow-xs'
                         : 'bg-slate-200'

@@ -104,6 +104,7 @@ export class AnalyticsService implements IAnalyticsService {
             ? day.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })
             : day.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
         salesTotal: s?.salesTotal ?? 0,
+        profitTotal: s?.profitTotal ?? 0,
         expenseTotal: expenseMap.get(ymd) ?? 0,
         cashTotal: s?.cashTotal ?? 0,
         upiTotal: s?.upiTotal ?? 0,

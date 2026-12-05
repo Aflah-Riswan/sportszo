@@ -146,6 +146,19 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
                         {item.variantLabel}
                         {item.sku ? ` • ${item.sku}` : ''}
                       </p>
+                      {(item.costPrice !== undefined || item.lineProfit !== undefined) && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Cost: {formatINR(item.costPrice ?? 0)} × {item.quantity} •{' '}
+                          <span
+                            className={`font-bold ${
+                              (item.lineProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                            }`}
+                          >
+                            Profit: {(item.lineProfit ?? 0) >= 0 ? '+' : ''}
+                            {formatINR(item.lineProfit ?? 0)}
+                          </span>
+                        </p>
+                      )}
                       {item.customNote && (
                         <p className="text-xs text-indigo-700 font-medium mt-0.5 bg-indigo-50 px-2 py-0.5 rounded-md inline-block">
                           Note: {item.customNote}
@@ -186,6 +199,21 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
               <span>Grand Total</span>
               <span className="text-indigo-700">{formatINR(bill.grandTotal)}</span>
             </div>
+            {bill.status === 'COMPLETED' && (
+              <div className="flex justify-between items-center text-xs pt-2 border-t border-dashed border-slate-200">
+                <span className="text-slate-500">
+                  Total Item Cost: <strong>{formatINR(bill.totalCost ?? 0)}</strong>
+                </span>
+                <span
+                  className={`font-extrabold text-sm ${
+                    (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                  }`}
+                >
+                  Sale Profit: {(bill.totalProfit ?? 0) >= 0 ? '+' : ''}
+                  {formatINR(bill.totalProfit ?? 0)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

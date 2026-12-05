@@ -76,8 +76,11 @@ export interface IBillItem {
   barcode?: string;
   quantity: number;
   unitPrice: number;
+  costPrice?: number;
   itemDiscount: number;
   lineTotal: number;
+  lineCost?: number;
+  lineProfit?: number;
   isCustomItem: boolean;
   customNote?: string;
 }
@@ -97,6 +100,8 @@ export interface IBill {
   subtotal: number;
   billDiscount: number;
   grandTotal: number;
+  totalCost?: number;
+  totalProfit?: number;
   paymentMethod: PaymentMethod;
   paymentBreakdown: IPaymentBreakdown;
   careOfOwnerId?: string;

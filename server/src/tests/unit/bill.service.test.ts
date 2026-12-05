@@ -123,10 +123,60 @@ describe('BillService', () => {
 
     expect(bill.subtotal).toBe(950);
     expect(bill.grandTotal).toBe(900);
+    expect(bill.totalCost).toBe(200);
+    expect(bill.totalProfit).toBe(700);
     expect(bill.paymentBreakdown.cashAmount).toBe(0);
     expect(bill.paymentBreakdown.upiAmount).toBe(900);
     expect(stockStore['var-1'].stockQty).toBe(8);
     expect(stockMovementRepo.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('snapshots variant costPrice and computes exact sale profit (e.g. 120 - 80 = 40)', async () => {
+    const { billRepo, variantRepo, stockMovementRepo } = createMocks();
+    (variantRepo.findById as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      _id: 'var-1',
+      productId: 'prod-1',
+      sku: 'SKU-80',
+      variantLabel: 'M / White',
+      attributes: {},
+      costPrice: 80,
+      sellingPrice: 120,
+      stockQty: 10,
+      lowStockThreshold: 5,
+      isActive: true,
+      createdBy: 'owner-1',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo);
+    const bill = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Sports Socks',
+            variantLabel: 'M / White',
+            quantity: 1,
+            unitPrice: 120,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'CASH',
+        paymentBreakdown: { cashAmount: 120, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(bill.items[0].costPrice).toBe(80);
+    expect(bill.items[0].lineCost).toBe(80);
+    expect(bill.items[0].lineProfit).toBe(40);
+    expect(bill.totalCost).toBe(80);
+    expect(bill.totalProfit).toBe(40);
   });
 
   it('creates a Hand Cash bill cleanly', async () => {

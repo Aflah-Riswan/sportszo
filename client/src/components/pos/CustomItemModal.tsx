@@ -8,6 +8,7 @@ interface CustomItemModalProps {
     productName: string;
     variantLabel?: string;
     unitPrice: number;
+    costPrice?: number;
     quantity: number;
     customNote?: string;
   }) => void;
@@ -21,6 +22,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
   const [productName, setProductName] = useState('');
   const [variantLabel, setVariantLabel] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [customNote, setCustomNote] = useState('');
 
@@ -29,6 +31,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const price = Number(unitPrice);
+    const parsedCost = costPrice.trim() ? Number(costPrice) : undefined;
     const qty = Math.max(1, parseInt(quantity, 10) || 1);
     if (!productName.trim() || !Number.isFinite(price) || price < 0) return;
 
@@ -36,6 +39,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
       productName: productName.trim(),
       variantLabel: variantLabel.trim() || 'Standard',
       unitPrice: price,
+      costPrice: parsedCost !== undefined && Number.isFinite(parsedCost) && parsedCost >= 0 ? parsedCost : undefined,
       quantity: qty,
       customNote: customNote.trim() || undefined,
     });
@@ -43,6 +47,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
     setProductName('');
     setVariantLabel('');
     setUnitPrice('');
+    setCostPrice('');
     setQuantity('1');
     setCustomNote('');
     onClose();
@@ -113,20 +118,37 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Price Per Piece (₹) *
-            </label>
-            <input
-              type="number"
-              required
-              min="0"
-              step="0.01"
-              value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
-              placeholder="e.g. 150"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Selling Price (₹) *
+              </label>
+              <input
+                type="number"
+                required
+                min="0"
+                step="0.01"
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                placeholder="e.g. 120"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Purchase Cost (₹, Opt.)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={costPrice}
+                onChange={(e) => setCostPrice(e.target.value)}
+                placeholder="e.g. 80"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>

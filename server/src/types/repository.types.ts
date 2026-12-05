@@ -48,6 +48,8 @@ export interface PaymentChannelSummary {
   totalBank: number;
   totalCareOf: number;
   grandTotal: number;
+  totalCost: number;
+  totalProfit: number;
   billCount: number;
   cashBillCount: number;
   upiBillCount: number;
@@ -108,6 +110,7 @@ export interface IBillRepository extends IBaseRepository<IBill> {
       variantLabel: string;
       totalQty: number;
       totalRevenue: number;
+      totalProfit: number;
     }>
   >;
   getOwnerWiseSales(startDate?: Date, endDate?: Date): Promise<
@@ -116,6 +119,7 @@ export interface IBillRepository extends IBaseRepository<IBill> {
       ownerName: string;
       billCount: number;
       totalSales: number;
+      totalProfit: number;
       cashTotal: number;
       upiTotal: number;
       bankTotal: number;
@@ -125,6 +129,7 @@ export interface IBillRepository extends IBaseRepository<IBill> {
     Array<{
       date: string;
       salesTotal: number;
+      profitTotal: number;
       cashTotal: number;
       upiTotal: number;
       bankTotal: number;

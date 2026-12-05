@@ -79,6 +79,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           barcode: it.barcode,
           quantity: it.quantity,
           unitPrice: it.unitPrice,
+          costPrice: it.costPrice,
           itemDiscount: it.itemDiscount,
           isCustomItem: it.isCustomItem,
           customNote: it.customNote,

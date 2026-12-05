@@ -4,6 +4,7 @@ import {
   ArrowDownRight,
   Calendar,
   IndianRupee,
+  TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -98,6 +99,12 @@ export const DashboardPage: React.FC = () => {
   if (!metrics) return null;
 
   const netBalance = metrics.periodSummary.grandTotal - metrics.totalExpense.totalAmount;
+  const totalProfit = metrics.periodSummary.totalProfit ?? 0;
+  const totalCost = metrics.periodSummary.totalCost ?? 0;
+  const profitMarginPct =
+    metrics.periodSummary.grandTotal > 0
+      ? Math.round((totalProfit / metrics.periodSummary.grandTotal) * 100)
+      : 0;
 
   return (
     <div className="space-y-5">
@@ -170,8 +177,8 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Clean 3-Card Summary Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 4-Card Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 p-5 rounded-3xl border border-sky-200/80 shadow-xs">
           <div className="flex items-center justify-between text-sky-800">
             <span className="text-xs font-bold uppercase tracking-wide">Total Sales</span>
@@ -203,6 +210,26 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
+        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 rounded-3xl border border-emerald-200/80 shadow-xs">
+          <div className="flex items-center justify-between text-emerald-800">
+            <span className="text-xs font-bold uppercase tracking-wide">Total Profit</span>
+            <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+          </div>
+          <p
+            className={`text-3xl font-extrabold mt-2 ${
+              totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(totalProfit)}
+          </p>
+          <p className="text-xs text-slate-600 mt-1.5">
+            Item Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
+            <span className="font-semibold text-emerald-700">{profitMarginPct}% margin</span>
+          </p>
+        </div>
+
         <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 rounded-3xl border border-rose-200/80 shadow-xs">
           <div className="flex items-center justify-between text-rose-800">
             <span className="text-xs font-bold uppercase tracking-wide">Total Expenditure</span>
@@ -222,7 +249,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50/60 p-5 rounded-3xl border border-teal-200/80 shadow-xs">
           <div className="flex items-center justify-between text-teal-800">
-            <span className="text-xs font-bold uppercase tracking-wide">Net Balance</span>
+            <span className="text-xs font-bold uppercase tracking-wide">Net Cash Balance</span>
             <span className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </span>
@@ -235,7 +262,7 @@ export const DashboardPage: React.FC = () => {
             {formatINR(netBalance)}
           </p>
           <p className="text-xs text-slate-600 mt-1.5">
-            Sales minus Expenditure for selected period
+            Sales minus Stock Expenditure
           </p>
         </div>
       </div>
@@ -274,9 +301,14 @@ export const DashboardPage: React.FC = () => {
                       {formatINR(row.upiTotal)}
                     </p>
                   </div>
-                  <span className="font-extrabold text-indigo-700 text-base">
-                    {formatINR(row.totalSales)}
-                  </span>
+                  <div className="text-right">
+                    <span className="font-extrabold text-indigo-700 text-base block">
+                      {formatINR(row.totalSales)}
+                    </span>
+                    <span className="text-[11px] font-bold text-emerald-700">
+                      Profit: {formatINR(row.totalProfit ?? 0)}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -337,9 +369,14 @@ export const DashboardPage: React.FC = () => {
                 <p className="text-xs text-slate-500 truncate">{tp.variantLabel}</p>
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200 text-xs">
                   <span className="font-semibold text-slate-700">{tp.totalQty} sold</span>
-                  <span className="font-extrabold text-indigo-700">
-                    {formatINR(tp.totalRevenue)}
-                  </span>
+                  <div className="text-right">
+                    <span className="font-extrabold text-indigo-700 block">
+                      {formatINR(tp.totalRevenue)}
+                    </span>
+                    <span className="text-[11px] font-bold text-emerald-700">
+                      Profit {formatINR(tp.totalProfit ?? 0)}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
