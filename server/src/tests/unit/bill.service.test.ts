@@ -1,0 +1,258 @@
+import { describe, expect, it, vi } from 'vitest';
+import { BillService } from '../../services/bill.service';
+import {
+  IBillRepository,
+  IStockMovementRepository,
+  IVariantRepository,
+} from '../../types/repository.types';
+
+function createMocks() {
+  const billRepo = {
+    create: vi.fn(async (data) => ({ ...data, _id: 'bill-1', createdAt: new Date(), updatedAt: new Date() })),
+    getNextBillSequence: vi.fn(async () => 1),
+    findById: vi.fn(),
+    findAllWithFilter: vi.fn(),
+    findByBillNumber: vi.fn(),
+    getPaymentSummary: vi.fn(),
+    getTopSellingProducts: vi.fn(),
+    getOwnerWiseSales: vi.fn(),
+    getDailySalesTrend: vi.fn(),
+    updateById: vi.fn(),
+    deleteById: vi.fn(),
+  } as unknown as IBillRepository;
+
+  const stockStore: Record<string, { stockQty: number; productId: string; variantLabel: string }> = {
+    'var-1': { stockQty: 10, productId: 'prod-1', variantLabel: 'L / Blue' },
+    'var-2': { stockQty: 1, productId: 'prod-2', variantLabel: 'UK 8 / Black' },
+  };
+
+  const variantRepo = {
+    findById: vi.fn(async (id: string) => {
+      const s = stockStore[id];
+      if (!s) return null;
+      return {
+        _id: id,
+        productId: s.productId,
+        sku: 'SKU-1',
+        variantLabel: s.variantLabel,
+        attributes: {},
+        costPrice: 100,
+        sellingPrice: 300,
+        stockQty: s.stockQty,
+        lowStockThreshold: 5,
+        isActive: true,
+        createdBy: 'owner-1',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+    }),
+    adjustStockAtomic: vi.fn(async (id: string, delta: number) => {
+      const s = stockStore[id];
+      if (!s) return null;
+      if (delta < 0 && s.stockQty < Math.abs(delta)) {
+        return null;
+      }
+      s.stockQty += delta;
+      return {
+        _id: id,
+        productId: s.productId,
+        sku: 'SKU-1',
+        variantLabel: s.variantLabel,
+        attributes: {},
+        costPrice: 100,
+        sellingPrice: 300,
+        stockQty: s.stockQty,
+        lowStockThreshold: 5,
+        isActive: true,
+        createdBy: 'owner-1',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+    }),
+  } as unknown as IVariantRepository;
+
+  const stockMovementRepo = {
+    create: vi.fn(async (data) => ({ ...data, _id: 'mov-1', createdAt: new Date() })),
+    findByVariantId: vi.fn(async () => []),
+  } as unknown as IStockMovementRepository;
+
+  return { billRepo, variantRepo, stockMovementRepo, stockStore };
+}
+
+describe('BillService', () => {
+  it('creates a QR Code (UPI) bill, deducts stock, and logs stock movements', async () => {
+    const { billRepo, variantRepo, stockMovementRepo, stockStore } = createMocks();
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo);
+
+    const bill = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 2,
+            unitPrice: 400,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+          {
+            productName: 'Jersey Embroidery',
+            variantLabel: 'Custom',
+            quantity: 1,
+            unitPrice: 150,
+            itemDiscount: 0,
+            isCustomItem: true,
+            customNote: 'MESSI #10',
+          },
+        ],
+        billDiscount: 50,
+        paymentMethod: 'UPI',
+        paymentBreakdown: {
+          cashAmount: 0,
+          upiAmount: 900,
+          bankAmount: 0,
+          careOfAmount: 0,
+          referenceId: 'UTR12345',
+        },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(bill.subtotal).toBe(950);
+    expect(bill.grandTotal).toBe(900);
+    expect(bill.paymentBreakdown.cashAmount).toBe(0);
+    expect(bill.paymentBreakdown.upiAmount).toBe(900);
+    expect(stockStore['var-1'].stockQty).toBe(8);
+    expect(stockMovementRepo.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a Hand Cash bill cleanly', async () => {
+    const { billRepo, variantRepo, stockMovementRepo, stockStore } = createMocks();
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo);
+
+    const bill = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 1,
+            unitPrice: 400,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'CASH',
+        paymentBreakdown: { cashAmount: 400, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(bill.grandTotal).toBe(400);
+    expect(bill.paymentBreakdown.cashAmount).toBe(400);
+    expect(stockStore['var-1'].stockQty).toBe(9);
+  });
+
+  it('creates a Care Of (Pay Later) bill and settles it to QR Code later', async () => {
+    const storedBills: Record<string, any> = {};
+    const { billRepo, variantRepo, stockMovementRepo } = createMocks();
+    (billRepo.create as any).mockImplementation(async (data: any) => {
+      const b = { ...data, _id: 'bill-co', createdAt: new Date(), updatedAt: new Date() };
+      storedBills['bill-co'] = b;
+      return b;
+    });
+    (billRepo.findById as any).mockImplementation(async (id: string) => storedBills[id] || null);
+    (billRepo.updateById as any).mockImplementation(async (id: string, patch: any) => {
+      storedBills[id] = { ...storedBills[id], ...patch };
+      return storedBills[id];
+    });
+
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo);
+    const created = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 1,
+            unitPrice: 500,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'CARE_OF',
+        paymentBreakdown: { cashAmount: 0, upiAmount: 0, bankAmount: 0, careOfAmount: 500 },
+        careOfOwnerName: 'Owner 2 (Partner)',
+        customerName: 'Rahul Team',
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(created.paymentMethod).toBe('CARE_OF');
+    expect(created.paymentBreakdown.careOfAmount).toBe(500);
+    expect(created.isCareOfSettled).toBe(false);
+
+    const settled = await service.settleCareOfBill(
+      created._id,
+      { settledMethod: 'UPI', referenceId: 'UTR999' },
+      'Owner 1'
+    );
+
+    expect(settled.paymentMethod).toBe('UPI');
+    expect(settled.isCareOfSettled).toBe(true);
+    expect(settled.paymentBreakdown.upiAmount).toBe(500);
+    expect(settled.paymentBreakdown.careOfAmount).toBe(0);
+  });
+
+  it('rolls back earlier stock deductions if a later line item lacks stock', async () => {
+    const { billRepo, variantRepo, stockMovementRepo, stockStore } = createMocks();
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo);
+
+    await expect(
+      service.createBill(
+        {
+          items: [
+            {
+              productId: 'prod-1',
+              variantId: 'var-1',
+              productName: 'Jerseys',
+              variantLabel: 'L / Blue',
+              quantity: 3,
+              unitPrice: 400,
+              itemDiscount: 0,
+              isCustomItem: false,
+            },
+            {
+              productId: 'prod-2',
+              variantId: 'var-2',
+              productName: 'Football Boots',
+              variantLabel: 'UK 8 / Black',
+              quantity: 5, // Only 1 in stock!
+              unitPrice: 1200,
+              itemDiscount: 0,
+              isCustomItem: false,
+            },
+          ],
+          billDiscount: 0,
+          paymentMethod: 'CASH',
+          paymentBreakdown: { cashAmount: 7200, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+        },
+        'owner-1',
+        'Owner 1'
+      )
+    ).rejects.toThrow(/Insufficient stock/);
+
+    expect(stockStore['var-1'].stockQty).toBe(10);
+  });
+});

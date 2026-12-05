@@ -1,0 +1,54 @@
+import { Response } from 'express';
+import {
+  CreateProductDto,
+  QuickRegisterBarcodeDto,
+  UpdateProductDto,
+} from '../dtos/product.dto';
+import { AuthenticatedRequest } from '../types/express.types';
+import { IProductService } from '../types/service.types';
+import { asyncHandler } from '../utils/asyncHandler';
+
+export class ProductController {
+  constructor(private readonly productService: IProductService) {}
+
+  list = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const result = await this.productService.listProducts({
+      search: req.query.search ? String(req.query.search) : undefined,
+      categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
+      activeOnly: req.query.activeOnly === 'false' ? false : true,
+      page: req.query.page ? Number(req.query.page) : 1,
+      limit: req.query.limit ? Number(req.query.limit) : 100,
+    });
+    res.status(200).json({ success: true, data: result });
+  });
+
+  getById = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const product = await this.productService.getProductById(String(req.params.id));
+    res.status(200).json({ success: true, data: product });
+  });
+
+  create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const product = await this.productService.createProduct(
+      req.body as CreateProductDto,
+      req.owner!.id
+    );
+    res.status(201).json({ success: true, data: product });
+  });
+
+  update = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const product = await this.productService.updateProduct(
+      String(req.params.id),
+      req.body as UpdateProductDto
+    );
+    res.status(200).json({ success: true, data: product });
+  });
+
+  quickRegisterBarcode = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const result = await this.productService.quickRegisterByBarcode(
+      req.body as QuickRegisterBarcodeDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(201).json({ success: true, data: result });
+  });
+}

@@ -1,0 +1,423 @@
+import type ExcelJS from 'exceljs';
+import { Bill, PaymentChannelSummary, ShopSettings } from '../types';
+import { formatDateTime } from './format';
+
+interface ExportSaleReportParams {
+  bills: Bill[];
+  summary: PaymentChannelSummary;
+  settings: ShopSettings | null;
+  startDate?: string;
+  endDate?: string;
+  paymentFilterLabel?: string;
+}
+
+function formatPdfRs(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return `Rs. ${safe.toLocaleString('en-IN', {
+    minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatModeLabel(bill: Bill): string {
+  if (bill.paymentMethod === 'CASH') return 'Hand Cash';
+  if (bill.paymentMethod === 'UPI') return 'QR Code';
+  if (bill.paymentMethod === 'CARE_OF') {
+    return bill.careOfOwnerName ? `Care Of (${bill.careOfOwnerName})` : 'Care Of (Pay Later)';
+  }
+  return bill.paymentMethod;
+}
+
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+};
+
+export async function exportSalesToExcel({
+  bills,
+  summary,
+  settings,
+  startDate,
+  endDate,
+  paymentFilterLabel = 'All Funds',
+}: ExportSaleReportParams): Promise<void> {
+  const ExcelJSModule = await import('exceljs');
+  const Excel = ExcelJSModule.default;
+
+  const shopName = settings?.shopName || 'ProSport Hub';
+  const periodText =
+    startDate || endDate ? `${startDate || 'Start'} to ${endDate || 'Today'}` : 'All Dates';
+
+  const workbook = new Excel.Workbook();
+  workbook.creator = shopName;
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Sales Report', {
+    views: [{ state: 'frozen', ySplit: 11 }],
+  });
+
+  sheet.mergeCells('A1:M1');
+  const titleCell = sheet.getCell('A1');
+  titleCell.value = `${shopName} — Sales Report`;
+  titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sheet.getRow(1).height = 30;
+
+  sheet.mergeCells('A2:M2');
+  const subCell = sheet.getCell('A2');
+  subCell.value = `Period: ${periodText}   |   Filter: ${paymentFilterLabel}   |   Generated: ${new Date().toLocaleString('en-IN')}`;
+  subCell.font = { name: 'Calibri', size: 10, color: { argb: 'FF334155' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sheet.getRow(2).height = 22;
+
+  sheet.getRow(3).height = 10;
+
+  const kpiPairs: Array<[string, number, boolean]> = [
+    ['Completed Bills', summary.billCount, false],
+    ['Total Sales', summary.grandTotal, true],
+    ['Hand Cash Received', summary.totalCash, true],
+    ['QR Code Received', summary.totalUpi, true],
+    ['Care Of (Pay Later)', summary.totalCareOf ?? 0, true],
+  ];
+
+  const sumHeaderRow = sheet.getRow(4);
+  sumHeaderRow.getCell(1).value = 'Sales Summary';
+  sumHeaderRow.getCell(2).value = 'Amount / Count';
+  [1, 2].forEach((colIdx) => {
+    const c = sumHeaderRow.getCell(colIdx);
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
+    c.alignment = {
+      vertical: 'middle',
+      horizontal: colIdx === 1 ? 'left' : 'right',
+      indent: colIdx === 1 ? 1 : 0,
+    };
+    c.border = THIN_BORDER;
+  });
+  sumHeaderRow.height = 22;
+
+  kpiPairs.forEach(([label, val, isCurrency], i) => {
+    const r = sheet.getRow(5 + i);
+    const labelCell = r.getCell(1);
+    const valCell = r.getCell(2);
+
+    labelCell.value = label;
+    labelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+    labelCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    labelCell.border = THIN_BORDER;
+
+    valCell.value = val;
+    valCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    valCell.alignment = { vertical: 'middle', horizontal: 'right' };
+    valCell.numFmt = isCurrency ? '"₹"#,##0.00' : '#,##0';
+    valCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+    valCell.border = THIN_BORDER;
+    r.height = 20;
+  });
+
+  const headers = [
+    'Bill Number',
+    'Date & Time',
+    'Status',
+    'Customer',
+    'Items Sold',
+    'Payment Mode',
+    'Hand Cash',
+    'QR Code',
+    'Care Of',
+    'Discount',
+    'Grand Total',
+    'Handled By',
+    'Notes',
+  ];
+
+  const headerRow = sheet.getRow(11);
+  headerRow.height = 25;
+  headers.forEach((h, idx) => {
+    const cell = headerRow.getCell(idx + 1);
+    cell.value = h;
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    const isNumCol = idx >= 6 && idx <= 10;
+    const isCenterCol = idx === 2 || idx === 5;
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: isNumCol ? 'right' : isCenterCol ? 'center' : 'left',
+    };
+    cell.border = THIN_BORDER;
+  });
+
+  bills.forEach((b, rowIndex) => {
+    const row = sheet.getRow(12 + rowIndex);
+    const itemsText = b.items
+      .map((it) => `${it.productName} (${it.variantLabel}) x${it.quantity}`)
+      .join(', ');
+
+    const values: Array<string | number> = [
+      b.billNumber,
+      formatDateTime(b.createdAt),
+      b.status,
+      b.customerName || 'Walk-in',
+      itemsText,
+      formatModeLabel(b),
+      b.paymentBreakdown.cashAmount || 0,
+      b.paymentBreakdown.upiAmount || 0,
+      b.paymentBreakdown.careOfAmount || 0,
+      b.billDiscount || 0,
+      b.grandTotal || 0,
+      b.createdByName,
+      b.notes || '',
+    ];
+
+    const isAlt = rowIndex % 2 === 1;
+    values.forEach((val, colIdx) => {
+      const cell = row.getCell(colIdx + 1);
+      cell.value = val;
+      const isNumCol = colIdx >= 6 && colIdx <= 10;
+      const isCenterCol = colIdx === 2 || colIdx === 5;
+
+      cell.font = {
+        name: 'Calibri',
+        size: 10,
+        bold: colIdx === 10 || colIdx === 0,
+        color: { argb: b.status === 'VOIDED' ? 'FF991B1B' : 'FF0F172A' },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: isNumCol ? 'right' : isCenterCol ? 'center' : 'left',
+        wrapText: colIdx === 4,
+      };
+      if (isNumCol) {
+        cell.numFmt = '"₹"#,##0.00';
+      }
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isAlt ? 'FFF8FAFC' : 'FFFFFFFF' },
+      };
+      cell.border = THIN_BORDER;
+    });
+    row.height = Math.max(22, Math.ceil(itemsText.length / 42) * 15);
+  });
+
+  const colWidths = [22, 22, 13, 18, 44, 22, 15, 15, 15, 14, 16, 20, 28];
+  colWidths.forEach((w, i) => {
+    sheet.getColumn(i + 1).width = w;
+  });
+
+  const itemSheet = workbook.addWorksheet('Items Sold', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  const itemHeaders = [
+    'Bill Number',
+    'Date & Time',
+    'Status',
+    'Product Name',
+    'Variant',
+    'SKU',
+    'Qty',
+    'Unit Price',
+    'Discount',
+    'Line Total',
+    'Custom Note',
+  ];
+
+  const itemHeaderRow = itemSheet.getRow(1);
+  itemHeaderRow.height = 24;
+  itemHeaders.forEach((h, idx) => {
+    const cell = itemHeaderRow.getCell(idx + 1);
+    cell.value = h;
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
+    const isNumCol = idx >= 6 && idx <= 9;
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: isNumCol ? 'right' : idx === 2 ? 'center' : 'left',
+    };
+    cell.border = THIN_BORDER;
+  });
+
+  let itemRowIdx = 2;
+  bills.forEach((b) => {
+    b.items.forEach((it) => {
+      const r = itemSheet.getRow(itemRowIdx);
+      const vals: Array<string | number> = [
+        b.billNumber,
+        formatDateTime(b.createdAt),
+        b.status,
+        it.productName,
+        it.variantLabel,
+        it.sku || '-',
+        it.quantity,
+        it.unitPrice,
+        it.itemDiscount || 0,
+        it.lineTotal,
+        it.customNote || '',
+      ];
+      const isAlt = itemRowIdx % 2 === 1;
+      vals.forEach((v, colIdx) => {
+        const cell = r.getCell(colIdx + 1);
+        cell.value = v;
+        const isNumCol = colIdx >= 6 && colIdx <= 9;
+        cell.font = { name: 'Calibri', size: 10, bold: colIdx === 9 };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: isNumCol ? 'right' : colIdx === 2 ? 'center' : 'left',
+        };
+        if (colIdx >= 7 && colIdx <= 9) {
+          cell.numFmt = '"₹"#,##0.00';
+        } else if (colIdx === 6) {
+          cell.numFmt = '#,##0';
+        }
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isAlt ? 'FFF8FAFC' : 'FFFFFFFF' },
+        };
+        cell.border = THIN_BORDER;
+      });
+      r.height = 20;
+      itemRowIdx++;
+    });
+  });
+
+  [20, 22, 13, 26, 22, 20, 10, 15, 14, 16, 26].forEach((w, i) => {
+    itemSheet.getColumn(i + 1).width = w;
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `Sale-Report-${dateTag}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export async function exportSalesToPdf({
+  bills,
+  summary,
+  settings,
+  startDate,
+  endDate,
+  paymentFilterLabel = 'All Payment Modes',
+}: ExportSaleReportParams): Promise<void> {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const shopName = settings?.shopName || 'ProSport Hub';
+  const periodText =
+    startDate || endDate
+      ? `${startDate || 'Start'} to ${endDate || 'Today'}`
+      : 'All Dates';
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, 297, 26, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`${shopName} - Sales Report`, 14, 12);
+
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'normal');
+  doc.text(
+    `Period: ${periodText}   |   Filter: ${paymentFilterLabel}   |   Generated: ${new Date().toLocaleString('en-IN')}`,
+    14,
+    20
+  );
+
+  const boxes = [
+    { label: 'Total Sales', val: formatPdfRs(summary.grandTotal), sub: `${summary.billCount} completed bills` },
+    { label: 'Hand Cash Received', val: formatPdfRs(summary.totalCash), sub: `${summary.cashBillCount} cash bills` },
+    { label: 'QR Code Received', val: formatPdfRs(summary.totalUpi), sub: `${summary.upiBillCount} QR bills` },
+    { label: 'Care Of (Pay Later)', val: formatPdfRs(summary.totalCareOf ?? 0), sub: `${summary.careOfBillCount ?? 0} pending bills` },
+  ];
+
+  boxes.forEach((b, i) => {
+    const x = 14 + i * 68;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, 32, 64, 19, 2, 2, 'FD');
+
+    doc.setTextColor(100, 116, 139);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.text(b.label.toUpperCase(), x + 4, 38);
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(12);
+    doc.text(b.val, x + 4, 44.5);
+
+    doc.setTextColor(100, 116, 139);
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(b.sub, x + 4, 49);
+  });
+
+  autoTable(doc, {
+    startY: 56,
+    head: [
+      [
+        'Bill #',
+        'Date & Time',
+        'Customer',
+        'Items',
+        'Payment Mode',
+        'Hand Cash',
+        'QR Code',
+        'Care Of',
+        'Total',
+        'By',
+      ],
+    ],
+    body: bills.map((b) => [
+      b.status === 'VOIDED' ? `${b.billNumber} (VOID)` : b.billNumber,
+      formatDateTime(b.createdAt),
+      b.customerName || 'Walk-in',
+      b.items.map((it) => `${it.productName} (${it.variantLabel}) x${it.quantity}`).join(', '),
+      formatModeLabel(b),
+      b.paymentBreakdown.cashAmount > 0 ? formatPdfRs(b.paymentBreakdown.cashAmount) : '-',
+      b.paymentBreakdown.upiAmount > 0 ? formatPdfRs(b.paymentBreakdown.upiAmount) : '-',
+      (b.paymentBreakdown.careOfAmount ?? 0) > 0
+        ? formatPdfRs(b.paymentBreakdown.careOfAmount)
+        : '-',
+      formatPdfRs(b.grandTotal),
+      b.createdByName,
+    ]),
+    styles: {
+      fontSize: 8,
+      cellPadding: 2.5,
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: [79, 70, 229],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+    },
+    columnStyles: {
+      3: { cellWidth: 60 },
+      8: { fontStyle: 'bold', halign: 'right' },
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+  });
+
+  const dateTag = new Date().toISOString().slice(0, 10);
+  doc.save(`Sale-Report-${dateTag}.pdf`);
+}

@@ -1,0 +1,173 @@
+import {
+  ExpenseCategory,
+  IBill,
+  ICategory,
+  IExpense,
+  IOwner,
+  IProduct,
+  IProductVariant,
+  IShopSettings,
+  IStockMovement,
+  PaymentMethod,
+} from './domain.types';
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  meta: PaginationMeta;
+}
+
+export interface ProductQueryFilter {
+  search?: string;
+  categoryId?: string;
+  activeOnly?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface BillQueryFilter {
+  paymentMethod?: PaymentMethod;
+  ownerId?: string;
+  startDate?: Date;
+  endDate?: Date;
+  search?: string;
+  includeVoided?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaymentChannelSummary {
+  totalCash: number;
+  totalUpi: number;
+  totalBank: number;
+  totalCareOf: number;
+  grandTotal: number;
+  billCount: number;
+  cashBillCount: number;
+  upiBillCount: number;
+  bankBillCount: number;
+  careOfBillCount: number;
+  splitBillCount: number;
+}
+
+export interface IBaseRepository<T> {
+  findById(id: string): Promise<T | null>;
+  create(data: Partial<T>): Promise<T>;
+  updateById(id: string, data: Partial<T>): Promise<T | null>;
+  deleteById(id: string): Promise<boolean>;
+}
+
+export interface IOwnerRepository extends IBaseRepository<IOwner> {
+  findByEmail(email: string): Promise<IOwner | null>;
+  findAllActive(): Promise<Omit<IOwner, 'passwordHash'>[]>;
+}
+
+export interface ICategoryRepository extends IBaseRepository<ICategory> {
+  findAll(activeOnly?: boolean): Promise<ICategory[]>;
+  findBySlug(slug: string): Promise<ICategory | null>;
+}
+
+export interface IProductWithVariants extends IProduct {
+  categoryName?: string;
+  variants: IProductVariant[];
+}
+
+export interface IProductRepository extends IBaseRepository<IProduct> {
+  findAllWithFilter(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>>;
+  findByIdWithVariants(id: string): Promise<IProductWithVariants | null>;
+  findByNameAndCategory(name: string, categoryId: string): Promise<IProduct | null>;
+}
+
+export interface IVariantWithProduct extends IProductVariant {
+  product?: IProduct & { categoryName?: string };
+}
+
+export interface IVariantRepository extends IBaseRepository<IProductVariant> {
+  findByBarcode(barcode: string): Promise<IVariantWithProduct | null>;
+  findBySku(sku: string): Promise<IProductVariant | null>;
+  findByProductId(productId: string): Promise<IProductVariant[]>;
+  findLowStock(limit?: number): Promise<IVariantWithProduct[]>;
+  adjustStockAtomic(id: string, quantityDelta: number): Promise<IProductVariant | null>;
+  searchVariants(query: string, limit?: number): Promise<IVariantWithProduct[]>;
+}
+
+export interface IBillRepository extends IBaseRepository<IBill> {
+  findAllWithFilter(filter: BillQueryFilter): Promise<PaginatedResult<IBill>>;
+  findByBillNumber(billNumber: string): Promise<IBill | null>;
+  getNextBillSequence(datePrefix: string): Promise<number>;
+  getPaymentSummary(filter: Omit<BillQueryFilter, 'page' | 'limit'>): Promise<PaymentChannelSummary>;
+  getTopSellingProducts(startDate?: Date, endDate?: Date, limit?: number): Promise<
+    Array<{
+      productName: string;
+      variantLabel: string;
+      totalQty: number;
+      totalRevenue: number;
+    }>
+  >;
+  getOwnerWiseSales(startDate?: Date, endDate?: Date): Promise<
+    Array<{
+      ownerId: string;
+      ownerName: string;
+      billCount: number;
+      totalSales: number;
+      cashTotal: number;
+      upiTotal: number;
+      bankTotal: number;
+    }>
+  >;
+  getDailySalesTrend(startDate: Date, endDate: Date): Promise<
+    Array<{
+      date: string;
+      salesTotal: number;
+      cashTotal: number;
+      upiTotal: number;
+      bankTotal: number;
+      billCount: number;
+    }>
+  >;
+}
+
+export interface ExpenseQueryFilter {
+  category?: ExpenseCategory;
+  paymentMethod?: 'CASH' | 'UPI';
+  startDate?: Date;
+  endDate?: Date;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ExpenseSummary {
+  totalAmount: number;
+  cashAmount: number;
+  upiAmount: number;
+  bankAmount: number;
+  expenseCount: number;
+}
+
+export interface IExpenseRepository extends IBaseRepository<IExpense> {
+  findAllWithFilter(filter: ExpenseQueryFilter): Promise<PaginatedResult<IExpense>>;
+  getExpenseSummary(filter: Omit<ExpenseQueryFilter, 'page' | 'limit'>): Promise<ExpenseSummary>;
+  getDailyExpenseTrend(startDate: Date, endDate: Date): Promise<
+    Array<{
+      date: string;
+      expenseTotal: number;
+    }>
+  >;
+}
+
+export interface IStockMovementRepository {
+  create(data: Omit<IStockMovement, '_id' | 'createdAt'>): Promise<IStockMovement>;
+  findByVariantId(variantId: string, limit?: number): Promise<IStockMovement[]>;
+}
+
+export interface IShopSettingsRepository {
+  getSettings(): Promise<IShopSettings | null>;
+  upsertSettings(data: Partial<IShopSettings>): Promise<IShopSettings>;
+}

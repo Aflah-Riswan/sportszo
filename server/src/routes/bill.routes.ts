@@ -1,0 +1,29 @@
+import { Router } from 'express';
+import { BillController } from '../controllers/bill.controller';
+import { createBillSchema, settleCareOfSchema, voidBillSchema } from '../dtos/bill.dto';
+import { objectIdParamSchema } from '../dtos/common.dto';
+import { authenticateOwner } from '../middlewares/auth.middleware';
+import { validateRequest } from '../middlewares/validate.middleware';
+
+export function createBillRoutes(controller: BillController): Router {
+  const router = Router();
+
+  router.use(authenticateOwner);
+  router.get('/', controller.list);
+  router.post('/', validateRequest(createBillSchema), controller.create);
+  router.get('/:id', validateRequest(objectIdParamSchema, 'params'), controller.getById);
+  router.post(
+    '/:id/settle',
+    validateRequest(objectIdParamSchema, 'params'),
+    validateRequest(settleCareOfSchema),
+    controller.settleCareOf
+  );
+  router.post(
+    '/:id/void',
+    validateRequest(objectIdParamSchema, 'params'),
+    validateRequest(voidBillSchema),
+    controller.voidBill
+  );
+
+  return router;
+}

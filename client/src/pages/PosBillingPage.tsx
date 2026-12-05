@@ -1,0 +1,559 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Barcode,
+  Camera,
+  FileText,
+  Plus,
+  PlusCircle,
+  Printer,
+  ReceiptIndianRupee,
+  Search,
+  ShoppingCart,
+  X,
+} from 'lucide-react';
+import { BillDetailsModal } from '../components/pos/BillDetailsModal';
+import { CartPanel } from '../components/pos/CartPanel';
+import { CheckoutModal } from '../components/pos/CheckoutModal';
+import { CustomItemModal } from '../components/pos/CustomItemModal';
+import { SettleCareOfModal } from '../components/pos/SettleCareOfModal';
+import { VariantPickerModal } from '../components/pos/VariantPickerModal';
+import { PrintBillModal } from '../components/print/PrintBillModal';
+import { CameraScannerModal } from '../components/scanner/CameraScannerModal';
+import { QuickRegisterBarcodeModal } from '../components/scanner/QuickRegisterBarcodeModal';
+import { useCart } from '../context/CartContext';
+import { useBarcodeKeyboard } from '../hooks/useBarcodeKeyboard';
+import { useDebounce } from '../hooks/useDebounce';
+import { billApi } from '../services/bill.service';
+import { inventoryApi } from '../services/inventory.service';
+import { Bill, Category, Product } from '../types';
+import { formatDateTime, formatINR } from '../utils/format';
+
+export const PosBillingPage: React.FC = () => {
+  const { addVariantToCart, addCustomItemToCart, totalItemsCount, grandTotal } = useCart();
+
+  // Recent bills state
+  const [recentBills, setRecentBills] = useState<Bill[]>([]);
+  const [billsLoading, setBillsLoading] = useState(true);
+  const [printingBill, setPrintingBill] = useState<Bill | null>(null);
+  const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [settlingBill, setSettlingBill] = useState<Bill | null>(null);
+
+  // Quick product search dropdown (only shown when user types to add a product)
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [productQuery, setProductQuery] = useState('');
+  const debouncedQuery = useDebounce(productQuery, 200);
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [searchingProducts, setSearchingProducts] = useState(false);
+
+  // Barcode & modals
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [showCameraScanner, setShowCameraScanner] = useState(false);
+  const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'info' | 'error'; msg: string } | null>(
+    null
+  );
+
+  const showToast = useCallback((type: 'success' | 'info' | 'error', msg: string) => {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const loadRecentBills = useCallback(async () => {
+    setBillsLoading(true);
+    try {
+      const res = await billApi.listBills({
+        includeVoided: true,
+        limit: 20,
+      });
+      setRecentBills(res.bills.items);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to load recent bills');
+    } finally {
+      setBillsLoading(false);
+    }
+  }, [showToast]);
+
+  const loadCatalogMeta = useCallback(async () => {
+    try {
+      const [cats, prodRes] = await Promise.all([
+        inventoryApi.getCategories(true),
+        inventoryApi.getProducts({ limit: 200 }),
+      ]);
+      setCategories(cats);
+      setAllProducts(prodRes.items);
+    } catch {
+      // Non-blocking for initial bill view
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRecentBills();
+    loadCatalogMeta();
+  }, [loadRecentBills, loadCatalogMeta]);
+
+  useEffect(() => {
+    const q = debouncedQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingProducts(true);
+    inventoryApi
+      .getProducts({ search: q, limit: 15 })
+      .then((res) => {
+        if (!cancelled) setSearchResults(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setSearchResults([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSearchingProducts(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery]);
+
+  const handleBarcodeScanned = useCallback(
+    async (rawBarcode: string) => {
+      const code = rawBarcode.trim();
+      if (!code) return;
+
+      try {
+        const res = await inventoryApi.lookupBarcode(code);
+        if (res.found && res.variant && res.variant.product) {
+          if (!res.variant.product.isCustomService && res.variant.stockQty <= 0) {
+            showToast(
+              'error',
+              `${res.variant.product.name} (${res.variant.variantLabel}) is out of stock!`
+            );
+            return;
+          }
+          addVariantToCart(res.variant.product, res.variant);
+          showToast(
+            'success',
+            `Added ${res.variant.product.name} (${res.variant.variantLabel})`
+          );
+        } else {
+          setUnknownBarcode(code);
+        }
+      } catch (err) {
+        showToast('error', err instanceof Error ? err.message : 'Barcode lookup failed');
+      }
+    },
+    [addVariantToCart, showToast]
+  );
+
+  useBarcodeKeyboard(handleBarcodeScanned, !showCheckout && !unknownBarcode && !showCameraScanner);
+
+  const handleBarcodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!barcodeInput.trim()) return;
+    const code = barcodeInput.trim();
+    setBarcodeInput('');
+    handleBarcodeScanned(code);
+  };
+
+  return (
+    <div className="flex flex-col lg:flex-row gap-5 lg:h-[calc(100vh-3.5rem)]">
+      {/* Left: Quick Add Controls + Recent Bills */}
+      <div className="flex-1 flex flex-col min-w-0 gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Create a Bill
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Scan a barcode, search an item, or add a custom item to build a bill
+            </p>
+          </div>
+
+          <button
+            onClick={() => setShowCustomModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add Custom Item</span>
+          </button>
+        </div>
+
+        {toast && (
+          <div
+            className={`px-4 py-2.5 rounded-2xl text-sm font-semibold shadow-sm flex items-center justify-between ${
+              toast.type === 'success'
+                ? 'bg-teal-600 text-white'
+                : toast.type === 'error'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-slate-800 text-white'
+            }`}
+          >
+            <span>{toast.msg}</span>
+            <button onClick={() => setToast(null)}>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Barcode Scanner Bar */}
+        <form
+          onSubmit={handleBarcodeSubmit}
+          className="bg-white p-3 rounded-2xl border border-sky-200/80 shadow-xs flex flex-wrap items-center gap-2.5"
+        >
+          <div className="relative flex-1 min-w-[200px]">
+            <Barcode className="w-4 h-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={barcodeInput}
+              onChange={(e) => setBarcodeInput(e.target.value)}
+              placeholder="Scan or enter barcode & press Enter..."
+              className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono focus:bg-white focus:ring-2 focus:ring-sky-400 focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold"
+          >
+            Add by Barcode
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowCameraScanner(true)}
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold flex items-center gap-2"
+          >
+            <Camera className="w-4 h-4 text-sky-400" />
+            <span>Camera Scan</span>
+          </button>
+        </form>
+
+        {/* Quick Search Bar to Add Item (Dropdown appears only when typing) */}
+        <div className="relative">
+          <div className="bg-white p-2.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-2">
+            <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
+            <input
+              type="text"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Type item name to add to bill (e.g. Jersey, Boots, Socks)..."
+              className="w-full py-1.5 pr-3 text-sm focus:outline-none"
+            />
+            {productQuery && (
+              <button
+                onClick={() => setProductQuery('')}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {productQuery.trim() && (
+            <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
+              {searchingProducts ? (
+                <div className="p-4 text-xs text-slate-500">Searching items...</div>
+              ) : searchResults.length === 0 ? (
+                <div className="p-4 text-xs text-slate-500 flex items-center justify-between">
+                  <span>No matching product found.</span>
+                  <button
+                    onClick={() => {
+                      setProductQuery('');
+                      setShowCustomModal(true);
+                    }}
+                    className="text-indigo-600 font-bold hover:underline"
+                  >
+                    + Add Custom Item
+                  </button>
+                </div>
+              ) : (
+                searchResults.map((product) => {
+                  const prices = product.variants.map((v) => v.sellingPrice);
+                  const minPrice = prices.length ? Math.min(...prices) : 0;
+                  const maxPrice = prices.length ? Math.max(...prices) : 0;
+                  const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);
+                  const isOutOfStock = !product.isCustomService && totalStock <= 0;
+
+                  return (
+                    <div
+                      key={product._id}
+                      className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-sky-50/50"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 truncate">{product.name}</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {product.categoryName} •{' '}
+                          {product.isCustomService ? 'Service' : `${totalStock} in stock`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="font-extrabold text-sm text-slate-900">
+                          {minPrice === maxPrice
+                            ? formatINR(minPrice)
+                            : `${formatINR(minPrice)} – ${formatINR(maxPrice)}`}
+                        </span>
+                        <button
+                          disabled={isOutOfStock}
+                          onClick={() => {
+                            if (product.variants.length === 1 && !product.isCustomService) {
+                              addVariantToCart(product, product.variants[0]);
+                              showToast('success', `Added ${product.name}`);
+                              setProductQuery('');
+                            } else {
+                              setActiveProduct(product);
+                              setProductQuery('');
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 text-white text-xs font-bold flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{product.variants.length === 1 ? 'Add' : 'Select'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Bills Section */}
+        <div className="flex-1 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <div className="flex items-center gap-2">
+              <ReceiptIndianRupee className="w-5 h-5 text-sky-600" />
+              <h3 className="font-extrabold text-slate-900">Recent Bills</h3>
+            </div>
+            <span className="text-xs font-semibold text-slate-500">
+              Latest {recentBills.length} bill(s)
+            </span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            {billsLoading ? (
+              <div className="p-4 space-y-2.5">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="h-16 rounded-2xl bg-slate-100 animate-pulse" />
+                ))}
+              </div>
+            ) : recentBills.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center p-10 text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <p className="font-bold text-slate-800">No recent bills yet</p>
+                <p className="text-xs text-slate-500 max-w-xs">
+                  Scan a barcode, search a product above, or click &quot;Add Custom Item&quot; to
+                  create your first bill.
+                </p>
+              </div>
+            ) : (
+              recentBills.map((bill) => (
+                <div
+                  key={bill._id}
+                  onClick={() => setSelectedBill(bill)}
+                  className={`px-4 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition-colors ${
+                    bill.status === 'VOIDED' ? 'opacity-60 bg-rose-50/30' : ''
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-extrabold text-sm text-slate-900">
+                        {bill.billNumber}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          bill.paymentMethod === 'CASH'
+                            ? 'bg-teal-100 text-teal-800'
+                            : bill.paymentMethod === 'UPI'
+                              ? 'bg-violet-100 text-violet-800'
+                              : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {bill.paymentMethod === 'CASH'
+                          ? 'Hand Cash'
+                          : bill.paymentMethod === 'UPI'
+                            ? 'QR Code'
+                            : `C/O ${bill.careOfOwnerName || bill.createdByName}`}
+                      </span>
+                      {bill.status === 'VOIDED' && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                          VOIDED
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-500">
+                        {formatDateTime(bill.createdAt)} • {bill.createdByName}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 truncate">
+                      {bill.items
+                        .map((it) => `${it.productName} (${it.variantLabel}) × ${it.quantity}`)
+                        .join(', ')}
+                    </p>
+                    {bill.notes && (
+                      <p className="text-[11px] text-amber-800 truncate">Note: {bill.notes}</p>
+                    )}
+                  </div>
+
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="text-right mr-1">
+                      <p className="font-extrabold text-sm text-slate-900">
+                        {formatINR(bill.grandTotal)}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {bill.items.reduce((s, it) => s + it.quantity, 0)} item(s)
+                      </p>
+                    </div>
+
+                    {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
+                      <button
+                        onClick={() => setSettlingBill(bill)}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
+                      >
+                        Mark Paid
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => setPrintingBill(bill)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print</span>
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Right: Always-Ready Current Bill Panel */}
+      <div className="hidden md:block md:w-[340px] xl:w-[370px] shrink-0">
+        <CartPanel onCheckout={() => setShowCheckout(true)} />
+      </div>
+
+      {/* Mobile / Portrait Floating Cart Bar */}
+      <div className="md:hidden fixed bottom-16 inset-x-3 z-20">
+        <button
+          onClick={() => setMobileCartOpen(true)}
+          className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-xl flex items-center justify-between"
+        >
+          <div className="flex items-center gap-2.5">
+            <ShoppingCart className="w-5 h-5 text-sky-100" />
+            <span className="font-bold text-sm">{totalItemsCount} items in bill</span>
+          </div>
+          <span className="font-extrabold text-base">{formatINR(grandTotal)} • Pay</span>
+        </button>
+      </div>
+
+      {/* Mobile Cart Drawer */}
+      {mobileCartOpen && (
+        <div className="md:hidden fixed inset-0 z-50 bg-slate-950/60 flex flex-col justify-end">
+          <div className="bg-white rounded-t-3xl h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+              <span className="font-bold text-slate-900">Bill Summary</span>
+              <button
+                onClick={() => setMobileCartOpen(false)}
+                className="p-2 rounded-lg text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-hidden p-2">
+              <CartPanel
+                onCheckout={() => {
+                  setMobileCartOpen(false);
+                  setShowCheckout(true);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      <VariantPickerModal
+        product={activeProduct}
+        onClose={() => setActiveProduct(null)}
+        onSelect={(prod, variant, note) => {
+          addVariantToCart(prod, variant, note);
+          showToast('success', `Added ${prod.name} (${variant.variantLabel})`);
+        }}
+      />
+
+      <CustomItemModal
+        isOpen={showCustomModal}
+        onClose={() => setShowCustomModal(false)}
+        onAdd={(item) => {
+          addCustomItemToCart(item);
+          showToast('success', `Added ${item.productName}`);
+        }}
+      />
+
+      <CameraScannerModal
+        isOpen={showCameraScanner}
+        onClose={() => setShowCameraScanner(false)}
+        onDetected={handleBarcodeScanned}
+      />
+
+      <QuickRegisterBarcodeModal
+        barcode={unknownBarcode}
+        categories={categories}
+        existingProducts={allProducts}
+        onClose={() => setUnknownBarcode(null)}
+        onRegistered={({ product, variant, addToCart }) => {
+          loadCatalogMeta();
+          if (addToCart) {
+            addVariantToCart(product, variant);
+            showToast('success', `Saved & added ${product.name} (${variant.variantLabel})`);
+          } else {
+            showToast('success', `Saved ${product.name} (${variant.variantLabel}) to inventory`);
+          }
+        }}
+      />
+
+      <CheckoutModal
+        isOpen={showCheckout}
+        onClose={() => setShowCheckout(false)}
+        onBillCreated={(bill) => {
+          loadRecentBills();
+          setPrintingBill(bill);
+          showToast('success', `Bill ${bill.billNumber} saved!`);
+        }}
+      />
+
+      <BillDetailsModal
+        bill={selectedBill}
+        onClose={() => setSelectedBill(null)}
+        onPrint={(b) => setPrintingBill(b)}
+        onSettleCareOf={(b) => setSettlingBill(b)}
+      />
+
+      <SettleCareOfModal
+        bill={settlingBill}
+        onClose={() => setSettlingBill(null)}
+        onSettled={() => {
+          loadRecentBills();
+          showToast('success', 'Care Of bill marked as paid!');
+        }}
+      />
+
+      <PrintBillModal bill={printingBill} onClose={() => setPrintingBill(null)} />
+    </div>
+  );
+};

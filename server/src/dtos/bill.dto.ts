@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+export const billItemInputSchema = z.object({
+  productId: z.string().trim().optional(),
+  variantId: z.string().trim().optional(),
+  productName: z.string().trim().min(1, 'Item name is required').max(140),
+  variantLabel: z.string().trim().max(120).default('Standard'),
+  sku: z.string().trim().max(60).optional(),
+  barcode: z.string().trim().max(80).optional(),
+  quantity: z.number().int().min(1, 'Quantity must be at least 1'),
+  unitPrice: z.number().min(0, 'Unit price cannot be negative'),
+  itemDiscount: z.number().min(0).default(0),
+  isCustomItem: z.boolean().default(false),
+  customNote: z.string().trim().max(240).optional(),
+});
+
+export const paymentBreakdownSchema = z.object({
+  cashAmount: z.number().min(0).default(0),
+  upiAmount: z.number().min(0).default(0),
+  bankAmount: z.number().min(0).default(0),
+  careOfAmount: z.number().min(0).default(0),
+  referenceId: z.string().trim().max(100).optional(),
+});
+
+export const createBillSchema = z
+  .object({
+    items: z.array(billItemInputSchema).min(1, 'At least one item is required in the bill'),
+    billDiscount: z.number().min(0).default(0),
+    paymentMethod: z.enum(['CASH', 'UPI', 'CARE_OF']),
+    paymentBreakdown: paymentBreakdownSchema,
+    careOfOwnerId: z.string().trim().optional(),
+    careOfOwnerName: z.string().trim().max(100).optional(),
+    customerName: z.string().trim().max(100).optional(),
+    customerPhone: z.string().trim().max(20).optional(),
+    notes: z.string().trim().max(300).optional(),
+  })
+  .refine(
+    (data) => data.paymentMethod !== 'CARE_OF' || Boolean(data.careOfOwnerName?.trim()),
+    {
+      message: 'Care Of name is required',
+      path: ['careOfOwnerName'],
+    }
+  );
+
+export const settleCareOfSchema = z.object({
+  settledMethod: z.enum(['CASH', 'UPI']),
+  referenceId: z.string().trim().max(100).optional(),
+});
+
+export const voidBillSchema = z.object({
+  reason: z.string().trim().min(3, 'Void reason is required').max(240),
+});
+
+export type CreateBillDto = z.infer<typeof createBillSchema>;
+export type SettleCareOfDto = z.infer<typeof settleCareOfSchema>;
+export type VoidBillDto = z.infer<typeof voidBillSchema>;

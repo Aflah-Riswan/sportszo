@@ -1,0 +1,354 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Barcode,
+  Camera,
+  Edit3,
+  FolderPlus,
+  Layers,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
+import { CategoryFormModal } from '../components/inventory/CategoryFormModal';
+import { ProductFormModal } from '../components/inventory/ProductFormModal';
+import { VariantManagerModal } from '../components/inventory/VariantManagerModal';
+import { BarcodeLookupModal } from '../components/scanner/BarcodeLookupModal';
+import { CameraScannerModal } from '../components/scanner/CameraScannerModal';
+import { QuickRegisterBarcodeModal } from '../components/scanner/QuickRegisterBarcodeModal';
+import { useCart } from '../context/CartContext';
+import { useBarcodeKeyboard } from '../hooks/useBarcodeKeyboard';
+import { useDebounce } from '../hooks/useDebounce';
+import { inventoryApi } from '../services/inventory.service';
+import { Category, Product, ProductVariant } from '../types';
+import { getCategoryTheme } from '../utils/categoryTheme';
+import { formatINR } from '../utils/format';
+
+export const InventoryPage: React.FC = () => {
+  const { addVariantToCart } = useCart();
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 220);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [managingProduct, setManagingProduct] = useState<Product | null>(null);
+
+  const [showScanner, setShowScanner] = useState(false);
+  const [scannedVariant, setScannedVariant] = useState<ProductVariant | null>(null);
+  const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [cats, prodRes] = await Promise.all([
+        inventoryApi.getCategories(false),
+        inventoryApi.getProducts({
+          categoryId: selectedCategoryId || undefined,
+          search: debouncedSearch || undefined,
+          limit: 200,
+        }),
+      ]);
+      setCategories(cats);
+      setProducts(prodRes.items);
+      setManagingProduct((prev) =>
+        prev ? prodRes.items.find((p) => p._id === prev._id) || prev : null
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCategoryId, debouncedSearch]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleBarcodeLookup = useCallback(async (raw: string) => {
+    const code = raw.trim();
+    if (!code) return;
+    const res = await inventoryApi.lookupBarcode(code);
+    if (res.found && res.variant) {
+      setScannedVariant(res.variant);
+    } else {
+      setUnknownBarcode(code);
+    }
+  }, []);
+
+  useBarcodeKeyboard(
+    handleBarcodeLookup,
+    !showProductForm && !showCategoryForm && !managingProduct && !showScanner && !unknownBarcode
+  );
+
+  const visibleProducts = lowStockOnly
+    ? products.filter(
+        (p) =>
+          !p.isCustomService &&
+          p.variants.some((v) => v.stockQty <= v.lowStockThreshold)
+      )
+    : products;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            Inventory &amp; Variants
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Add categories, add products with fit/color/size/stock, or scan barcodes.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setShowScanner(true)}
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-800 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs"
+          >
+            <Camera className="w-4 h-4 text-sky-600" />
+            <span>Scan Barcode</span>
+          </button>
+
+          <button
+            onClick={() => setShowCategoryForm(true)}
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs"
+          >
+            <FolderPlus className="w-4 h-4 text-amber-600" />
+            <span>Add Category</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setEditingProduct(null);
+              setShowProductForm(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Product</span>
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="p-3.5 rounded-2xl bg-teal-600 text-white text-sm font-semibold flex justify-between items-center shadow-sm">
+          <span>{toast}</span>
+          <button onClick={() => setToast(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by product name, SKU, barcode, size or color..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+          />
+        </div>
+
+        <select
+          value={selectedCategoryId}
+          onChange={(e) => setSelectedCategoryId(e.target.value)}
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium"
+        >
+          <option value="">All Categories ({categories.length})</option>
+          {categories.map((c) => (
+            <option key={c._id} value={c._id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <button
+          onClick={() => setLowStockOnly((v) => !v)}
+          className={`px-3.5 py-2.5 rounded-xl border text-sm font-bold flex items-center gap-1.5 ${
+            lowStockOnly
+              ? 'bg-amber-50 border-amber-400 text-amber-800'
+              : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-500" />
+          <span>Low Stock Only</span>
+        </button>
+      </div>
+
+      {/* Inventory Cards */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-32 rounded-3xl bg-slate-200/70 animate-pulse" />
+          ))}
+        </div>
+      ) : visibleProducts.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+          <Barcode className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+          <p className="font-semibold text-slate-700">No products match your filter</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {visibleProducts.map((product, idx) => {
+            const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);
+            const hasLow =
+              !product.isCustomService &&
+              product.variants.some((v) => v.stockQty <= v.lowStockThreshold);
+            const theme = getCategoryTheme(product.categoryName, idx);
+
+            return (
+              <div
+                key={product._id}
+                className={`${theme.cardBg} rounded-3xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between gap-3`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-lg ${theme.pillBg} ${theme.pillText}`}
+                      >
+                        {product.categoryName}
+                      </span>
+                      {hasLow && (
+                        <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">
+                          Low Stock
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-extrabold text-base text-slate-900 mt-1.5">
+                      {product.name}
+                    </h3>
+                    {product.brand && (
+                      <p className="text-xs text-slate-500">Brand: {product.brand}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => {
+                        setEditingProduct(product);
+                        setShowProductForm(true);
+                      }}
+                      className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
+                      title="Edit Product"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setManagingProduct(product)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${theme.pillBg} ${theme.pillText}`}
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>Variants ({product.variants.length})</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {product.variants.slice(0, 6).map((v) => (
+                    <span
+                      key={v._id}
+                      className={`text-xs px-2.5 py-1 rounded-xl border bg-white/90 ${
+                        !product.isCustomService && v.stockQty <= v.lowStockThreshold
+                          ? 'border-rose-200 text-rose-800'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {v.variantLabel} •{' '}
+                      <strong className={theme.priceText}>{formatINR(v.sellingPrice)}</strong> (
+                      {product.isCustomService ? 'Svc' : v.stockQty})
+                    </span>
+                  ))}
+                  {product.variants.length > 6 && (
+                    <span className="text-xs px-2 py-1 text-slate-500">
+                      +{product.variants.length - 6} more
+                    </span>
+                  )}
+                </div>
+
+                <div className="pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-600">
+                  <span>
+                    Total Stock:{' '}
+                    <strong className="text-slate-900">
+                      {product.isCustomService ? 'Service Item' : `${totalStock} units`}
+                    </strong>
+                  </span>
+                  <span>
+                    {product.variants.some((v) => v.barcode) ? 'Barcoded' : 'Manual Added'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modals */}
+      <CategoryFormModal
+        isOpen={showCategoryForm}
+        onClose={() => setShowCategoryForm(false)}
+        onCreated={() => {
+          loadData();
+          setToast('New category created!');
+        }}
+      />
+
+      <ProductFormModal
+        isOpen={showProductForm}
+        categories={categories}
+        editingProduct={editingProduct}
+        onClose={() => setShowProductForm(false)}
+        onOpenNewCategory={() => setShowCategoryForm(true)}
+        onSaved={() => {
+          loadData();
+          setToast('Product saved successfully');
+        }}
+      />
+
+      <VariantManagerModal
+        product={managingProduct}
+        onClose={() => setManagingProduct(null)}
+        onUpdated={loadData}
+      />
+
+      <CameraScannerModal
+        isOpen={showScanner}
+        onClose={() => setShowScanner(false)}
+        onDetected={handleBarcodeLookup}
+        title="Scan Barcode to Lookup or Register"
+      />
+
+      <BarcodeLookupModal
+        variant={scannedVariant}
+        onClose={() => setScannedVariant(null)}
+        onAddToCart={(variant) => {
+          if (variant.product) {
+            addVariantToCart(variant.product, variant);
+            setToast(`Added ${variant.product.name} (${variant.variantLabel}) to current bill`);
+          }
+        }}
+      />
+
+      <QuickRegisterBarcodeModal
+        barcode={unknownBarcode}
+        categories={categories}
+        existingProducts={products}
+        allowAddToCart={false}
+        onClose={() => setUnknownBarcode(null)}
+        onRegistered={({ product, variant }) => {
+          loadData();
+          setToast(`Registered ${product.name} (${variant.variantLabel}) in inventory`);
+        }}
+      />
+    </div>
+  );
+};

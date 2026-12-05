@@ -1,0 +1,171 @@
+import {
+  CreateProductDto,
+  QuickRegisterBarcodeDto,
+  UpdateProductDto,
+} from '../dtos/product.dto';
+import { IProduct, IProductVariant } from '../types/domain.types';
+import {
+  ICategoryRepository,
+  IProductRepository,
+  IProductWithVariants,
+  IStockMovementRepository,
+  IVariantRepository,
+  PaginatedResult,
+  ProductQueryFilter,
+} from '../types/repository.types';
+import { IProductService } from '../types/service.types';
+import { BadRequestError, ConflictError, NotFoundError } from '../utils/appError';
+import { buildVariantLabel, generateSku } from '../utils/codeGenerator';
+
+export class ProductService implements IProductService {
+  constructor(
+    private readonly productRepo: IProductRepository,
+    private readonly variantRepo: IVariantRepository,
+    private readonly categoryRepo: ICategoryRepository,
+    private readonly stockMovementRepo: IStockMovementRepository
+  ) {}
+
+  async listProducts(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>> {
+    return this.productRepo.findAllWithFilter(filter);
+  }
+
+  async getProductById(id: string): Promise<IProductWithVariants> {
+    const product = await this.productRepo.findByIdWithVariants(id);
+    if (!product) {
+      throw new NotFoundError('Product not found');
+    }
+    return product;
+  }
+
+  async createProduct(dto: CreateProductDto, ownerId: string): Promise<IProductWithVariants> {
+    const category = await this.categoryRepo.findById(dto.categoryId);
+    if (!category) {
+      throw new NotFoundError('Selected category does not exist');
+    }
+
+    for (const v of dto.variants) {
+      if (v.barcode && v.barcode.trim()) {
+        const dupBarcode = await this.variantRepo.findByBarcode(v.barcode.trim());
+        if (dupBarcode) {
+          throw new ConflictError(`Barcode "${v.barcode}" is already assigned to another variant`);
+        }
+      }
+    }
+
+    const product = await this.productRepo.create({
+      name: dto.name,
+      categoryId: dto.categoryId,
+      brand: dto.brand,
+      description: dto.description,
+      isCustomService: dto.isCustomService,
+      hasVariants: dto.hasVariants,
+      isActive: true,
+      createdBy: ownerId,
+    });
+
+    for (const v of dto.variants) {
+      const label = v.variantLabel?.trim() || buildVariantLabel(v.attributes);
+      const sku = v.sku?.trim().toUpperCase() || generateSku(dto.name, v.attributes);
+      await this.variantRepo.create({
+        productId: product._id,
+        sku,
+        barcode: v.barcode?.trim() || undefined,
+        variantLabel: label,
+        attributes: v.attributes,
+        costPrice: v.costPrice,
+        sellingPrice: v.sellingPrice,
+        stockQty: v.stockQty,
+        lowStockThreshold: v.lowStockThreshold,
+        isActive: true,
+        createdBy: ownerId,
+      });
+    }
+
+    const enriched = await this.productRepo.findByIdWithVariants(product._id);
+    if (!enriched) throw new NotFoundError('Product creation failed');
+    return enriched;
+  }
+
+  async updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct> {
+    if (dto.categoryId) {
+      const cat = await this.categoryRepo.findById(dto.categoryId);
+      if (!cat) throw new NotFoundError('Category not found');
+    }
+    const updated = await this.productRepo.updateById(id, dto);
+    if (!updated) throw new NotFoundError('Product not found');
+    return updated;
+  }
+
+  async quickRegisterByBarcode(
+    dto: QuickRegisterBarcodeDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<{ product: IProduct; variant: IProductVariant }> {
+    const cleanBarcode = dto.barcode.trim();
+    const existingBarcode = await this.variantRepo.findByBarcode(cleanBarcode);
+    if (existingBarcode) {
+      throw new ConflictError(
+        `Barcode "${cleanBarcode}" already belongs to ${existingBarcode.product?.name ?? 'another item'} (${existingBarcode.variantLabel})`
+      );
+    }
+
+    let product: IProduct | null = null;
+
+    if (dto.existingProductId) {
+      product = await this.productRepo.findById(dto.existingProductId);
+      if (!product) throw new NotFoundError('Selected existing product not found');
+    } else {
+      if (!dto.productName || !dto.categoryId) {
+        throw new BadRequestError('Product name and category are required for a new product');
+      }
+      const category = await this.categoryRepo.findById(dto.categoryId);
+      if (!category) throw new NotFoundError('Selected category not found');
+
+      const sameProduct = await this.productRepo.findByNameAndCategory(dto.productName, dto.categoryId);
+      product =
+        sameProduct ??
+        (await this.productRepo.create({
+          name: dto.productName,
+          categoryId: dto.categoryId,
+          brand: dto.brand,
+          isCustomService: false,
+          hasVariants: true,
+          isActive: true,
+          createdBy: ownerId,
+        }));
+    }
+
+    const variantLabel = dto.variantLabel?.trim() || buildVariantLabel(dto.attributes);
+    const sku = generateSku(product.name, dto.attributes);
+
+    const variant = await this.variantRepo.create({
+      productId: product._id,
+      sku,
+      barcode: cleanBarcode,
+      variantLabel,
+      attributes: dto.attributes,
+      costPrice: dto.costPrice,
+      sellingPrice: dto.sellingPrice,
+      stockQty: dto.stockQty,
+      lowStockThreshold: dto.lowStockThreshold,
+      isActive: true,
+      createdBy: ownerId,
+    });
+
+    if (dto.stockQty > 0) {
+      await this.stockMovementRepo.create({
+        variantId: variant._id,
+        productId: product._id,
+        type: 'IN',
+        quantityChange: dto.stockQty,
+        previousStock: 0,
+        newStock: dto.stockQty,
+        reason: `Registered via barcode scan (${cleanBarcode})`,
+        performedBy: ownerId,
+        performedByName: ownerName,
+      });
+    }
+
+    return { product, variant };
+  }
+}

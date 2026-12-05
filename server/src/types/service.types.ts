@@ -1,0 +1,150 @@
+import {
+  AuthResponseDto,
+  ChangePasswordDto,
+  CreateOwnerDto,
+  LoginDto,
+  OwnerPublicDto,
+  UpdateOwnerDto,
+} from '../dtos/auth.dto';
+import { CreateBillDto, SettleCareOfDto, VoidBillDto } from '../dtos/bill.dto';
+import { CreateCategoryDto, UpdateCategoryDto } from '../dtos/category.dto';
+import {
+  CreateProductDto,
+  QuickRegisterBarcodeDto,
+  UpdateProductDto,
+} from '../dtos/product.dto';
+import { CreateExpenseDto } from '../dtos/expense.dto';
+import { UpdateSettingsDto } from '../dtos/settings.dto';
+import { AdjustStockDto, CreateVariantDto, UpdateVariantDto } from '../dtos/variant.dto';
+import {
+  IBill,
+  ICategory,
+  IExpense,
+  IProduct,
+  IProductVariant,
+  IShopSettings,
+  IStockMovement,
+} from './domain.types';
+import {
+  BillQueryFilter,
+  ExpenseQueryFilter,
+  ExpenseSummary,
+  IProductWithVariants,
+  IVariantWithProduct,
+  PaginatedResult,
+  PaymentChannelSummary,
+  ProductQueryFilter,
+} from './repository.types';
+
+export interface IAuthService {
+  login(dto: LoginDto): Promise<AuthResponseDto>;
+  getCurrentOwner(ownerId: string): Promise<OwnerPublicDto>;
+  listOwners(): Promise<OwnerPublicDto[]>;
+  createOwner(dto: CreateOwnerDto): Promise<OwnerPublicDto>;
+  updateOwner(targetOwnerId: string, dto: UpdateOwnerDto): Promise<OwnerPublicDto>;
+  changePassword(ownerId: string, dto: ChangePasswordDto): Promise<void>;
+}
+
+export interface ICategoryService {
+  listCategories(activeOnly?: boolean): Promise<ICategory[]>;
+  createCategory(dto: CreateCategoryDto): Promise<ICategory>;
+  updateCategory(id: string, dto: UpdateCategoryDto): Promise<ICategory>;
+}
+
+export interface IProductService {
+  listProducts(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>>;
+  getProductById(id: string): Promise<IProductWithVariants>;
+  createProduct(dto: CreateProductDto, ownerId: string): Promise<IProductWithVariants>;
+  updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct>;
+  quickRegisterByBarcode(
+    dto: QuickRegisterBarcodeDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<{ product: IProduct; variant: IProductVariant }>;
+}
+
+export interface IVariantService {
+  lookupByBarcode(barcode: string): Promise<IVariantWithProduct | null>;
+  searchVariants(query: string): Promise<IVariantWithProduct[]>;
+  getLowStockVariants(limit?: number): Promise<IVariantWithProduct[]>;
+  createVariant(dto: CreateVariantDto, ownerId: string, ownerName: string): Promise<IProductVariant>;
+  updateVariant(id: string, dto: UpdateVariantDto): Promise<IProductVariant>;
+  adjustStock(
+    id: string,
+    dto: AdjustStockDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IProductVariant>;
+  getStockHistory(variantId: string): Promise<IStockMovement[]>;
+}
+
+export interface IBillService {
+  createBill(dto: CreateBillDto, ownerId: string, ownerName: string): Promise<IBill>;
+  listBills(filter: BillQueryFilter): Promise<{
+    bills: PaginatedResult<IBill>;
+    summary: PaymentChannelSummary;
+  }>;
+  getBillById(id: string): Promise<IBill>;
+  settleCareOfBill(id: string, dto: SettleCareOfDto, ownerName: string): Promise<IBill>;
+  voidBill(id: string, dto: VoidBillDto, ownerId: string, ownerName: string): Promise<IBill>;
+}
+
+export interface IExpenseService {
+  createExpense(
+    dto: CreateExpenseDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense>;
+  listExpenses(filter: ExpenseQueryFilter): Promise<{
+    expenses: PaginatedResult<IExpense>;
+    summary: ExpenseSummary;
+  }>;
+  deleteExpense(id: string): Promise<void>;
+}
+
+export interface DailyTrendPoint {
+  date: string;
+  label: string;
+  salesTotal: number;
+  expenseTotal: number;
+  cashTotal: number;
+  upiTotal: number;
+  bankTotal: number;
+  billCount: number;
+}
+
+export interface IAnalyticsService {
+  getDashboardMetrics(startDate?: Date, endDate?: Date): Promise<{
+    todaySummary: PaymentChannelSummary;
+    yesterdaySummary: PaymentChannelSummary;
+    thisWeekSummary: PaymentChannelSummary;
+    periodSummary: PaymentChannelSummary;
+    todayExpense: ExpenseSummary;
+    yesterdayExpense: ExpenseSummary;
+    thisWeekExpense: ExpenseSummary;
+    totalExpense: ExpenseSummary;
+    weeklyTrend: DailyTrendPoint[];
+    lowStockCount: number;
+    lowStockItems: IVariantWithProduct[];
+    topProducts: Array<{
+      productName: string;
+      variantLabel: string;
+      totalQty: number;
+      totalRevenue: number;
+    }>;
+    ownerWiseSales: Array<{
+      ownerId: string;
+      ownerName: string;
+      billCount: number;
+      totalSales: number;
+      cashTotal: number;
+      upiTotal: number;
+      bankTotal: number;
+    }>;
+  }>;
+}
+
+export interface ISettingsService {
+  getSettings(): Promise<IShopSettings>;
+  updateSettings(dto: UpdateSettingsDto, ownerId: string): Promise<IShopSettings>;
+}

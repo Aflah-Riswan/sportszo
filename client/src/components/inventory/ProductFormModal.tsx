@@ -1,0 +1,439 @@
+import React, { useEffect, useState } from 'react';
+import { PackagePlus, Plus, Trash2, X } from 'lucide-react';
+import { inventoryApi } from '../../services/inventory.service';
+import { Category, Product } from '../../types';
+
+const FIT_OPTIONS = ['Senior', 'Junior', 'Kids', 'Unisex / Free Fit'];
+
+interface VariantDraft {
+  size: string;
+  color: string;
+  fit: string;
+  barcode: string;
+  costPrice: string;
+  sellingPrice: string;
+  stockQty: string;
+  lowStockThreshold: string;
+}
+
+interface ProductFormModalProps {
+  isOpen: boolean;
+  categories: Category[];
+  editingProduct?: Product | null;
+  onClose: () => void;
+  onSaved: () => void;
+  onOpenNewCategory?: () => void;
+}
+
+const EMPTY_VARIANT: VariantDraft = {
+  size: '',
+  color: '',
+  fit: 'Senior',
+  barcode: '',
+  costPrice: '0',
+  sellingPrice: '',
+  stockQty: '10',
+  lowStockThreshold: '5',
+};
+
+export const ProductFormModal: React.FC<ProductFormModalProps> = ({
+  isOpen,
+  categories,
+  editingProduct,
+  onClose,
+  onSaved,
+  onOpenNewCategory,
+}) => {
+  const [name, setName] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [brand, setBrand] = useState('');
+  const [description, setDescription] = useState('');
+  const [isCustomService, setIsCustomService] = useState(false);
+  const [variants, setVariants] = useState<VariantDraft[]>([{ ...EMPTY_VARIANT }]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    if (editingProduct) {
+      setName(editingProduct.name);
+      setCategoryId(editingProduct.categoryId);
+      setBrand(editingProduct.brand || '');
+      setDescription(editingProduct.description || '');
+      setIsCustomService(editingProduct.isCustomService);
+    } else {
+      setName('');
+      setCategoryId(categories[0]?._id || '');
+      setBrand('');
+      setDescription('');
+      setIsCustomService(false);
+      setVariants([{ ...EMPTY_VARIANT }]);
+    }
+  }, [isOpen, editingProduct, categories]);
+
+  if (!isOpen) return null;
+
+  const addVariantRow = () => {
+    setVariants((prev) => [...prev, { ...EMPTY_VARIANT }]);
+  };
+
+  const removeVariantRow = (idx: number) => {
+    setVariants((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateVariantField = (idx: number, field: keyof VariantDraft, value: string) => {
+    setVariants((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+
+    try {
+      if (editingProduct) {
+        await inventoryApi.updateProduct(editingProduct._id, {
+          name: name.trim(),
+          categoryId,
+          brand: brand.trim() || undefined,
+          description: description.trim() || undefined,
+          isCustomService,
+        });
+      } else {
+        await inventoryApi.createProduct({
+          name: name.trim(),
+          categoryId,
+          brand: brand.trim() || undefined,
+          description: description.trim() || undefined,
+          isCustomService,
+          hasVariants: true,
+          variants: variants.map((v) => ({
+            barcode: v.barcode.trim() || undefined,
+            attributes: {
+              ...(v.size.trim() ? { size: v.size.trim() } : {}),
+              ...(v.color.trim() ? { color: v.color.trim() } : {}),
+              ...(v.fit.trim() ? { fit: v.fit.trim() } : {}),
+            },
+            costPrice: Math.max(0, Number(v.costPrice) || 0),
+            sellingPrice: Math.max(0, Number(v.sellingPrice) || 0),
+            stockQty: Math.max(0, parseInt(v.stockQty, 10) || 0),
+            lowStockThreshold: Math.max(0, parseInt(v.lowStockThreshold, 10) || 5),
+          })),
+        });
+      }
+
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save product');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden my-auto max-h-[92vh] flex flex-col border border-slate-200">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+              <PackagePlus className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900">
+                {editingProduct ? 'Edit Product Details' : 'Add New Product'}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Enter brand, category, fit type (Senior/Junior/Kids), size, color, price &amp; stock
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Product Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Match Jerseys, Football Boots, Grip Socks"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">Category *</label>
+                {onOpenNewCategory && (
+                  <button
+                    type="button"
+                    onClick={onOpenNewCategory}
+                    className="text-xs font-bold text-indigo-600 hover:text-indigo-700"
+                  >
+                    + New Category
+                  </button>
+                )}
+              </div>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Brand Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="e.g. Nivia, Vector, Cosco, Local"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Description / Material Note (Optional)
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g. Dry-fit polyester fabric or leather upper"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-3 text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isCustomService}
+              onChange={(e) => setIsCustomService(e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600"
+            />
+            <div>
+              <span className="font-semibold text-slate-900">This is a Service Item</span>
+              <p className="text-xs text-slate-500">
+                Enable for non-inventory service charges or alterations (does not reduce physical stock count)
+              </p>
+            </div>
+          </label>
+
+          {!editingProduct && (
+            <div className="space-y-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900">
+                    Product Variants (Fit Type, Size, Color, Price &amp; Stock)
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Add one row per size/color/fit combination
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addVariantRow}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Another Variant</span>
+                </button>
+              </div>
+
+              {variants.map((v, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                      Variant #{idx + 1}
+                    </span>
+                    {variants.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeVariantRow(idx)}
+                        className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 flex items-center gap-1 text-xs font-semibold"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Fit Type
+                      </label>
+                      <select
+                        value={v.fit}
+                        onChange={(e) => updateVariantField(idx, 'fit', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      >
+                        <option value="">None / Standard</option>
+                        {FIT_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Size
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. M, L, UK 8"
+                        value={v.size}
+                        onChange={(e) => updateVariantField(idx, 'size', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Color
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Royal Blue"
+                        value={v.color}
+                        onChange={(e) => updateVariantField(idx, 'color', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Barcode (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Leave blank for manual items"
+                        value={v.barcode}
+                        onChange={(e) => updateVariantField(idx, 'barcode', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Selling Price (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 499"
+                        value={v.sellingPrice}
+                        onChange={(e) => updateVariantField(idx, 'sellingPrice', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Purchase / Cost (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 280"
+                        value={v.costPrice}
+                        onChange={(e) => updateVariantField(idx, 'costPrice', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Opening Stock Qty *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        placeholder="e.g. 20"
+                        value={v.stockQty}
+                        onChange={(e) => updateVariantField(idx, 'stockQty', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Low Stock Alert At
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 5"
+                        value={v.lowStockThreshold}
+                        onChange={(e) =>
+                          updateVariantField(idx, 'lowStockThreshold', e.target.value)
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm"
+            >
+              {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Save New Product'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
