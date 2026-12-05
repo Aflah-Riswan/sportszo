@@ -17,7 +17,7 @@ export function createApp() {
   app.use(compression());
   app.use(
     cors({
-      origin: env.clientOrigin.split(',').map((o) => o.trim()),
+      origin: env.clientOrigin.split(',').map((o) => o.trim().replace(/\/+$/, '')),
       credentials: true,
     })
   );

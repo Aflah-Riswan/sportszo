@@ -1,4 +1,10 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
+function normalizeApiBase(raw?: string): string {
+  const cleaned = (raw || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api/v1';
+  return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL);
 
 export class ApiError extends Error {
   public readonly status: number;
