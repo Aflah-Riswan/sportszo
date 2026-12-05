@@ -48,7 +48,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
-  const [isCustomService, setIsCustomService] = useState(false);
   const [variants, setVariants] = useState<VariantDraft[]>([{ ...EMPTY_VARIANT }]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,13 +60,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setCategoryId(editingProduct.categoryId);
       setBrand(editingProduct.brand || '');
       setDescription(editingProduct.description || '');
-      setIsCustomService(editingProduct.isCustomService);
     } else {
       setName('');
       setCategoryId(categories[0]?._id || '');
       setBrand('');
       setDescription('');
-      setIsCustomService(false);
       setVariants([{ ...EMPTY_VARIANT }]);
     }
   }, [isOpen, editingProduct, categories]);
@@ -100,7 +97,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           categoryId,
           brand: brand.trim() || undefined,
           description: description.trim() || undefined,
-          isCustomService,
+          isCustomService: false,
         });
       } else {
         await inventoryApi.createProduct({
@@ -108,7 +105,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           categoryId,
           brand: brand.trim() || undefined,
           description: description.trim() || undefined,
-          isCustomService,
+          isCustomService: false,
           hasVariants: true,
           variants: variants.map((v) => ({
             barcode: v.barcode.trim() || undefined,
@@ -233,21 +230,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               />
             </div>
           </div>
-
-          <label className="flex items-center gap-3 text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isCustomService}
-              onChange={(e) => setIsCustomService(e.target.checked)}
-              className="w-4 h-4 rounded text-indigo-600"
-            />
-            <div>
-              <span className="font-semibold text-slate-900">This is a Service Item</span>
-              <p className="text-xs text-slate-500">
-                Enable for non-inventory service charges or alterations (does not reduce physical stock count)
-              </p>
-            </div>
-          </label>
 
           {!editingProduct && (
             <div className="space-y-3 pt-3 border-t border-slate-200">
