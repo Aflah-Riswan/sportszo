@@ -163,12 +163,12 @@ export const PosBillingPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 lg:h-[calc(100vh-3.5rem)]">
+    <div className="flex flex-col lg:flex-row gap-5 lg:h-[calc(100vh-3.5rem)] max-sm:pb-20">
       {/* Left: Quick Add Controls + Recent Bills */}
       <div className="flex-1 flex flex-col min-w-0 gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
               Create a Bill
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
@@ -178,7 +178,7 @@ export const PosBillingPage: React.FC = () => {
 
           <button
             onClick={() => setShowCustomModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+            className="px-4 py-2.5 max-sm:w-full max-sm:justify-center rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Add Custom Item</span>
@@ -205,9 +205,9 @@ export const PosBillingPage: React.FC = () => {
         {/* Barcode Scanner Bar */}
         <form
           onSubmit={handleBarcodeSubmit}
-          className="bg-white p-3 rounded-2xl border border-sky-200/80 shadow-xs flex flex-wrap items-center gap-2.5"
+          className="bg-white p-3 max-sm:p-2.5 rounded-2xl border border-sky-200/80 shadow-xs flex flex-wrap max-sm:grid max-sm:grid-cols-2 items-center gap-2.5 max-sm:gap-2"
         >
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative flex-1 min-w-[200px] max-sm:min-w-0 max-sm:col-span-2">
             <Barcode className="w-4 h-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -220,7 +220,7 @@ export const PosBillingPage: React.FC = () => {
 
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold"
+            className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold max-sm:w-full"
           >
             Add by Barcode
           </button>
@@ -228,7 +228,7 @@ export const PosBillingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowCameraScanner(true)}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 max-sm:w-full"
           >
             <Camera className="w-4 h-4 text-sky-400" />
             <span>Camera Scan</span>
@@ -448,23 +448,28 @@ export const PosBillingPage: React.FC = () => {
       </div>
 
       {/* Mobile / Portrait Floating Cart Bar */}
-      <div className="md:hidden fixed bottom-16 inset-x-3 z-20">
+      <div className="md:hidden fixed bottom-16 max-sm:bottom-[4.85rem] inset-x-3 max-sm:inset-x-2.5 z-20">
         <button
           onClick={() => setMobileCartOpen(true)}
-          className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-xl flex items-center justify-between"
+          className="w-full py-3.5 max-sm:py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 max-sm:from-indigo-600 max-sm:via-blue-600 max-sm:to-cyan-600 text-white shadow-xl max-sm:shadow-2xl max-sm:shadow-indigo-950/35 max-sm:ring-1 max-sm:ring-white/25 flex items-center justify-between"
         >
           <div className="flex items-center gap-2.5">
-            <ShoppingCart className="w-5 h-5 text-sky-100" />
+            <span className="max-sm:w-8 max-sm:h-8 max-sm:rounded-xl max-sm:bg-white/20 max-sm:flex max-sm:items-center max-sm:justify-center">
+              <ShoppingCart className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-sky-100" />
+            </span>
             <span className="font-bold text-sm">{totalItemsCount} items in bill</span>
           </div>
-          <span className="font-extrabold text-base">{formatINR(grandTotal)} • Pay</span>
+          <span className="font-extrabold text-base max-sm:text-sm max-sm:bg-white max-sm:text-indigo-950 max-sm:px-3 max-sm:py-1.5 max-sm:rounded-xl">
+            {formatINR(grandTotal)} • Pay
+          </span>
         </button>
       </div>
 
       {/* Mobile Cart Drawer */}
       {mobileCartOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-slate-950/60 flex flex-col justify-end">
-          <div className="bg-white rounded-t-3xl h-[85vh] flex flex-col overflow-hidden">
+        <div className="md:hidden fixed inset-0 z-50 bg-slate-950/60 max-sm:backdrop-blur-xs flex flex-col justify-end">
+          <div className="bg-white rounded-t-3xl max-sm:rounded-t-[2rem] h-[85vh] max-sm:h-[88vh] flex flex-col overflow-hidden">
+            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto mt-2.5 mb-0.5 shrink-0" />
             <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
               <span className="font-bold text-slate-900">Bill Summary</span>
               <button

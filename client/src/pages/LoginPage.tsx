@@ -36,13 +36,13 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <div className="bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 px-6 py-8 text-white text-center">
-          <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mx-auto mb-3">
+    <div className="min-h-screen bg-[#0F172A] max-sm:bg-gradient-to-b max-sm:from-slate-950 max-sm:via-indigo-950 max-sm:to-slate-900 flex items-center justify-center p-4 max-sm:p-3.5">
+      <div className="w-full max-w-md bg-white rounded-3xl max-sm:rounded-[1.75rem] shadow-2xl overflow-hidden max-sm:ring-1 max-sm:ring-white/15">
+        <div className="bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 px-6 py-8 max-sm:py-7 text-white text-center">
+          <div className="w-14 h-14 max-sm:w-16 max-sm:h-16 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mx-auto mb-3 max-sm:shadow-lg max-sm:ring-2 max-sm:ring-white/25">
             <Trophy className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Sportzo</h1>
+          <h1 className="text-2xl max-sm:text-3xl font-extrabold tracking-tight">Sportzo</h1>
           <p className="text-sm text-indigo-100 mt-1">
             Sports Shop Inventory &amp; POS Billing
           </p>

@@ -98,7 +98,7 @@ export const InventoryPage: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
             Inventory &amp; Variants
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
@@ -106,10 +106,10 @@ export const InventoryPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
           <button
             onClick={() => setShowScanner(true)}
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-800 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs"
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
           >
             <Camera className="w-4 h-4 text-sky-600" />
             <span>Scan Barcode</span>
@@ -117,7 +117,7 @@ export const InventoryPage: React.FC = () => {
 
           <button
             onClick={() => setShowCategoryForm(true)}
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-xs"
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
           >
             <FolderPlus className="w-4 h-4 text-amber-600" />
             <span>Add Category</span>
@@ -128,7 +128,7 @@ export const InventoryPage: React.FC = () => {
               setEditingProduct(null);
               setShowProductForm(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm max-sm:col-span-2"
           >
             <Plus className="w-4 h-4" />
             <span>Add Product</span>
@@ -146,8 +146,8 @@ export const InventoryPage: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
+      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap max-sm:grid max-sm:grid-cols-2 items-center gap-3 max-sm:gap-2">
+        <div className="relative flex-1 min-w-[220px] max-sm:min-w-0 max-sm:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -161,7 +161,7 @@ export const InventoryPage: React.FC = () => {
         <select
           value={selectedCategoryId}
           onChange={(e) => setSelectedCategoryId(e.target.value)}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium max-sm:w-full"
         >
           <option value="">All Categories ({categories.length})</option>
           {categories.map((c) => (
@@ -173,7 +173,7 @@ export const InventoryPage: React.FC = () => {
 
         <button
           onClick={() => setLowStockOnly((v) => !v)}
-          className={`px-3.5 py-2.5 rounded-xl border text-sm font-bold flex items-center gap-1.5 ${
+          className={`px-3.5 py-2.5 rounded-xl border text-sm max-sm:text-xs font-bold flex items-center justify-center gap-1.5 max-sm:w-full ${
             lowStockOnly
               ? 'bg-amber-50 border-amber-400 text-amber-800'
               : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -208,7 +208,7 @@ export const InventoryPage: React.FC = () => {
             return (
               <div
                 key={product._id}
-                className={`${theme.cardBg} rounded-3xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between gap-3`}
+                className={`${theme.cardBg} rounded-3xl max-sm:rounded-2xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 max-sm:p-3.5 flex flex-col justify-between gap-3`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>

@@ -279,7 +279,7 @@ export const SettingsPage: React.FC = () => {
         <button
           type="submit"
           disabled={savingShop}
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center gap-2"
+          className="px-5 py-2.5 max-sm:w-full max-sm:justify-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center gap-2"
         >
           <Check className="w-4 h-4" />
           <span>{savingShop ? 'Saving...' : 'Save Settings'}</span>
@@ -309,7 +309,7 @@ export const SettingsPage: React.FC = () => {
               return (
                 <div
                   key={o.id}
-                  className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex justify-between items-center gap-2 text-sm"
+                  className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex justify-between items-center max-sm:flex-col max-sm:items-stretch gap-2 text-sm"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -322,7 +322,7 @@ export const SettingsPage: React.FC = () => {
                     </div>
                     <p className="text-xs text-slate-500 truncate">{o.email}</p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 max-sm:justify-end">
                     <button
                       type="button"
                       onClick={() => openEditOwner(o)}

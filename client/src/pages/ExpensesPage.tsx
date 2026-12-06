@@ -167,7 +167,7 @@ export const ExpensesPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
             Product Purchases &amp; Expenses
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
@@ -180,7 +180,7 @@ export const ExpensesPage: React.FC = () => {
             setFormError(null);
             setShowAddModal(true);
           }}
-          className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm"
+          className="px-4 py-2.5 max-sm:w-full max-sm:justify-center rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm"
         >
           <Plus className="w-4 h-4" />
           <span>Add Product Purchase</span>
@@ -188,41 +188,47 @@ export const ExpensesPage: React.FC = () => {
       </div>
 
       {/* 3 Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="bg-rose-50/80 p-4 rounded-3xl border border-rose-200/80 shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-sm:grid-cols-2 max-sm:gap-2.5">
+        <div className="bg-rose-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs max-sm:col-span-2">
           <div className="flex items-center justify-between text-rose-800">
-            <span className="text-[11px] font-bold uppercase">Total Expenditure</span>
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
+              Total Expenditure
+            </span>
             <Wallet className="w-4 h-4" />
           </div>
-          <p className="text-2xl font-extrabold text-rose-950 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-rose-950 mt-1.5">
             {formatINR(summary.totalAmount)}
           </p>
           <p className="text-xs text-rose-700 mt-1">{summary.expenseCount} purchase(s)</p>
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-teal-700">
-            <span className="text-[11px] font-bold uppercase">Paid by Hand Cash</span>
-            <Banknote className="w-4 h-4" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
+              Paid by Hand Cash
+            </span>
+            <Banknote className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-slate-900 mt-1.5">
             {formatINR(summary.cashAmount)}
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs">
+        <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-violet-700">
-            <span className="text-[11px] font-bold uppercase">Paid by QR Code</span>
-            <QrCode className="w-4 h-4" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
+              Paid by QR Code
+            </span>
+            <QrCode className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-slate-900 mt-1.5">
             {formatINR(summary.upiAmount)}
           </p>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3 max-sm:gap-2">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input

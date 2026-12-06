@@ -132,7 +132,7 @@ export const TransactionsPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
             Sales &amp; Reports
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
@@ -141,7 +141,7 @@ export const TransactionsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
           <button
             disabled={bills.length === 0}
             onClick={() =>
@@ -154,7 +154,7 @@ export const TransactionsPage: React.FC = () => {
                 paymentFilterLabel: activeFilterLabel,
               })
             }
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Export Excel</span>
@@ -172,7 +172,7 @@ export const TransactionsPage: React.FC = () => {
                 paymentFilterLabel: activeFilterLabel,
               })
             }
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
           >
             <FileText className="w-4 h-4 text-rose-400" />
             <span>Export PDF</span>
@@ -181,107 +181,115 @@ export const TransactionsPage: React.FC = () => {
       </div>
 
       {/* Quick Date Pills */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-4 max-sm:gap-1.5">
         <button
           onClick={() => setQuickRange('today')}
-          className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
+          className="px-3.5 py-1.5 max-sm:px-2 max-sm:py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
         >
           Today
         </button>
         <button
           onClick={() => setQuickRange('week')}
-          className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
+          className="px-3.5 py-1.5 max-sm:px-2 max-sm:py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
         >
           This Week
         </button>
         <button
           onClick={() => setQuickRange('month')}
-          className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
+          className="px-3.5 py-1.5 max-sm:px-2 max-sm:py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
         >
           This Month
         </button>
         <button
           onClick={() => setQuickRange('all')}
-          className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
+          className="px-3.5 py-1.5 max-sm:px-2 max-sm:py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50"
         >
           All Time
         </button>
       </div>
 
       {/* 5 Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 max-sm:gap-2.5">
+        <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-bold uppercase">Total Sales</span>
-            <ReceiptIndianRupee className="w-5 h-5 text-slate-700" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">Total Sales</span>
+            <ReceiptIndianRupee className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-slate-700" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-slate-900 mt-1.5">
             {formatINR(summary.grandTotal)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">{summary.billCount} completed bills</p>
+          <p className="text-xs max-sm:text-[11px] text-slate-500 mt-1">
+            {summary.billCount} completed bills
+          </p>
         </div>
 
-        <div className="bg-emerald-50/85 p-4 rounded-3xl border border-emerald-200/80 shadow-xs">
+        <div className="bg-emerald-50/85 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs">
           <div className="flex items-center justify-between text-emerald-800">
-            <span className="text-[11px] font-bold uppercase">Total Profit</span>
-            <TrendingUp className="w-5 h-5 text-emerald-700" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">Total Profit</span>
+            <TrendingUp className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-emerald-700" />
           </div>
           <p
-            className={`text-2xl font-extrabold mt-1.5 ${
+            className={`text-2xl max-sm:text-xl font-extrabold mt-1.5 ${
               (summary.totalProfit ?? 0) >= 0 ? 'text-emerald-950' : 'text-rose-700'
             }`}
           >
             {formatINR(summary.totalProfit ?? 0)}
           </p>
-          <p className="text-xs text-emerald-700 mt-1">
+          <p className="text-xs max-sm:text-[11px] text-emerald-700 mt-1">
             Item cost: {formatINR(summary.totalCost ?? 0)}
           </p>
         </div>
 
-        <div className="bg-teal-50/80 p-4 rounded-3xl border border-teal-200/80 shadow-xs">
+        <div className="bg-teal-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs">
           <div className="flex items-center justify-between text-teal-800">
-            <span className="text-[11px] font-bold uppercase">Hand Cash</span>
-            <Banknote className="w-5 h-5 text-teal-700" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">Hand Cash</span>
+            <Banknote className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-teal-700" />
           </div>
-          <p className="text-2xl font-extrabold text-teal-950 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-teal-950 mt-1.5">
             {formatINR(summary.totalCash)}
           </p>
-          <p className="text-xs text-teal-700 mt-1">{summary.cashBillCount} cash bills</p>
+          <p className="text-xs max-sm:text-[11px] text-teal-700 mt-1">
+            {summary.cashBillCount} cash bills
+          </p>
         </div>
 
-        <div className="bg-violet-50/80 p-4 rounded-3xl border border-violet-200/80 shadow-xs">
+        <div className="bg-violet-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-violet-200/80 shadow-xs">
           <div className="flex items-center justify-between text-violet-800">
-            <span className="text-[11px] font-bold uppercase">QR Code</span>
-            <QrCode className="w-5 h-5 text-violet-700" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">QR Code</span>
+            <QrCode className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-violet-700" />
           </div>
-          <p className="text-2xl font-extrabold text-violet-950 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-violet-950 mt-1.5">
             {formatINR(summary.totalUpi)}
           </p>
-          <p className="text-xs text-violet-700 mt-1">{summary.upiBillCount} QR bills</p>
+          <p className="text-xs max-sm:text-[11px] text-violet-700 mt-1">
+            {summary.upiBillCount} QR bills
+          </p>
         </div>
 
-        <div className="bg-amber-50/80 p-4 rounded-3xl border border-amber-200/80 shadow-xs">
+        <div className="bg-amber-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-amber-200/80 shadow-xs max-sm:col-span-2">
           <div className="flex items-center justify-between text-amber-800">
-            <span className="text-[11px] font-bold uppercase">Care Of (Pending)</span>
-            <UserCheck className="w-5 h-5 text-amber-700" />
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
+              Care Of (Pending)
+            </span>
+            <UserCheck className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-amber-700" />
           </div>
-          <p className="text-2xl font-extrabold text-amber-950 mt-1.5">
+          <p className="text-2xl max-sm:text-xl font-extrabold text-amber-950 mt-1.5">
             {formatINR(summary.totalCareOf ?? 0)}
           </p>
-          <p className="text-xs text-amber-700 mt-1">
+          <p className="text-xs max-sm:text-[11px] text-amber-700 mt-1">
             {summary.careOfBillCount ?? 0} pay-later bills
           </p>
         </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:no-scrollbar">
           {PAYMENT_FILTERS.map((f) => (
             <button
               key={f.label}
               onClick={() => setPaymentFilter(f.value)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors max-sm:shrink-0 ${
                 paymentFilter === f.value
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
