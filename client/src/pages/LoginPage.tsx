@@ -42,7 +42,7 @@ export const LoginPage: React.FC = () => {
           <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mx-auto mb-3">
             <Trophy className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">ProSport Hub</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Sportzo</h1>
           <p className="text-sm text-indigo-100 mt-1">
             Sports Shop Inventory &amp; POS Billing
           </p>

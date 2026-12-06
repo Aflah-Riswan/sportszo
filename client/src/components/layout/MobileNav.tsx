@@ -14,7 +14,7 @@ export const MobileHeader: React.FC = () => {
           <Trophy className="w-4 h-4" />
         </div>
         <div className="min-w-0">
-          <p className="font-extrabold text-sm truncate">{settings?.shopName || 'ProSport Hub'}</p>
+          <p className="font-extrabold text-sm truncate">{settings?.shopName || 'Sportzo'}</p>
           <p className="text-[11px] text-indigo-600 font-semibold truncate">{owner?.name}</p>
         </div>
       </div>

@@ -27,7 +27,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: SHOP_NAME
-        value: ProSport Hub
+        value: Sportzo
       - key: SEED_SAMPLE_CATALOG
         value: "false"
 

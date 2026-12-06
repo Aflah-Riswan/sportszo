@@ -16,7 +16,7 @@ export const env = {
   adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
   adminPassword: process.env.ADMIN_PASSWORD || '',
   adminPhone: process.env.ADMIN_PHONE?.trim() || '',
-  shopName: process.env.SHOP_NAME?.trim() || 'ProSport Hub',
+  shopName: process.env.SHOP_NAME?.trim() || 'Sportzo',
   shopUpiId: process.env.SHOP_UPI_ID?.trim() || '',
   seedSampleCatalog:
     process.env.SEED_SAMPLE_CATALOG !== undefined

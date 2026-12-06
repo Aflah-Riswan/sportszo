@@ -22,7 +22,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
     >
       <div className="text-center border-b border-dashed border-black pb-2 mb-2">
         <p className="font-bold text-sm uppercase tracking-wide">
-          {settings?.shopName || 'ProSport Hub'}
+          {settings?.shopName || 'Sportzo'}
         </p>
         {settings?.tagline && <p className="text-[10px]">{settings.tagline}</p>}
         {settings?.address && <p className="text-[10px]">{settings.address}</p>}

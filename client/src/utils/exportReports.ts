@@ -46,7 +46,7 @@ export async function exportSalesToExcel({
   const ExcelJSModule = await import('exceljs');
   const Excel = ExcelJSModule.default;
 
-  const shopName = settings?.shopName || 'ProSport Hub';
+  const shopName = settings?.shopName || 'Sportzo';
   const periodText =
     startDate || endDate ? `${startDate || 'Start'} to ${endDate || 'Today'}` : 'All Dates';
 
@@ -445,7 +445,7 @@ export async function exportSalesToPdf({
   ]);
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const shopName = settings?.shopName || 'ProSport Hub';
+  const shopName = settings?.shopName || 'Sportzo';
   const periodText =
     startDate || endDate
       ? `${startDate || 'Start'} to ${endDate || 'Today'}`

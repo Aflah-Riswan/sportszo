@@ -80,7 +80,7 @@ export const Sidebar: React.FC = () => {
         </div>
         <div className="min-w-0">
           <h1 className="font-extrabold text-base tracking-tight truncate text-slate-900">
-            {settings?.shopName || 'ProSport Hub'}
+            {settings?.shopName || 'Sportzo'}
           </h1>
           <p className="text-[11px] font-semibold text-indigo-600 truncate">
             Sports POS &amp; Inventory

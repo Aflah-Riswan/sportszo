@@ -5,12 +5,12 @@ export interface ShopSettingsDocument extends Omit<IShopSettings, '_id'>, Docume
 
 const shopSettingsSchema = new Schema<ShopSettingsDocument>(
   {
-    shopName: { type: String, required: true, default: 'ProSport Hub' },
+    shopName: { type: String, required: true, default: 'Sportzo' },
     tagline: { type: String, default: 'Sports Apparel, Footwear & Sports Gear' },
     address: { type: String, default: 'Main Market Road, City Center' },
     phone: { type: String, default: '+91 98765 43210' },
     upiId: { type: String, default: '' },
-    upiPayeeName: { type: String, default: 'ProSport Hub' },
+    upiPayeeName: { type: String, default: 'Sportzo' },
     currencySymbol: { type: String, default: '₹' },
     currencyCode: { type: String, default: 'INR' },
     defaultPrintFormat: {

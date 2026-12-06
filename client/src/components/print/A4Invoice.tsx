@@ -19,7 +19,7 @@ export const A4Invoice: React.FC<A4InvoiceProps> = ({ bill, settings, size }) =>
       <div className="flex flex-wrap justify-between items-start gap-4 border-b-2 border-slate-900 pb-4 mb-5">
         <div>
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            {settings?.shopName || 'ProSport Hub'}
+            {settings?.shopName || 'Sportzo'}
           </h2>
           {settings?.tagline && <p className="text-xs text-slate-600">{settings.tagline}</p>}
           {settings?.address && <p className="text-xs text-slate-600 mt-1">{settings.address}</p>}
