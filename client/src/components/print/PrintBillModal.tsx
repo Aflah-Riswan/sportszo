@@ -1,13 +1,32 @@
-import React, { useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bluetooth, Printer, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Bill, PrintFormat } from '../../types';
+import {
+  buildEscPosReceipt,
+  isAndroidDevice,
+  sendEscPosViaRawBt,
+} from '../../utils/escposPrinter';
 import { A4Invoice } from './A4Invoice';
 import { ThermalReceipt } from './ThermalReceipt';
+
+const PRINT_ENGINE_KEY = 'sportzo_print_engine_v1';
+type PrintEngine = 'RAWBT' | 'SYSTEM';
+
+function getInitialPrintEngine(): PrintEngine {
+  try {
+    const saved = localStorage.getItem(PRINT_ENGINE_KEY);
+    if (saved === 'RAWBT' || saved === 'SYSTEM') return saved;
+  } catch {
+    // Ignore storage issues
+  }
+  return isAndroidDevice() ? 'RAWBT' : 'SYSTEM';
+}
 
 interface PrintBillModalProps {
   bill: Bill | null;
   onClose: () => void;
+  onPrinted?: () => void;
 }
 
 const FORMAT_OPTIONS: Array<{ value: PrintFormat; label: string }> = [
@@ -17,15 +36,55 @@ const FORMAT_OPTIONS: Array<{ value: PrintFormat; label: string }> = [
   { value: 'A5', label: 'A5 Invoice' },
 ];
 
-export const PrintBillModal: React.FC<PrintBillModalProps> = ({ bill, onClose }) => {
+export const PrintBillModal: React.FC<PrintBillModalProps> = ({
+  bill,
+  onClose,
+  onPrinted,
+}) => {
   const { settings } = useAuth();
   const [format, setFormat] = useState<PrintFormat>(
     settings?.defaultPrintFormat || 'THERMAL_80MM'
   );
+  const [printEngine, setPrintEngine] = useState<PrintEngine>(getInitialPrintEngine);
+
+  useEffect(() => {
+    if (settings?.defaultPrintFormat) {
+      setFormat(settings.defaultPrintFormat);
+    }
+  }, [settings?.defaultPrintFormat]);
 
   if (!bill) return null;
 
+  const isThermalFormat = format === 'THERMAL_80MM' || format === 'THERMAL_58MM';
+
+  const handleEngineChange = (engine: PrintEngine) => {
+    setPrintEngine(engine);
+    try {
+      localStorage.setItem(PRINT_ENGINE_KEY, engine);
+    } catch {
+      // Ignore storage issues
+    }
+  };
+
+  const finishAndRedirect = () => {
+    onClose();
+    onPrinted?.();
+  };
+
   const handlePrint = () => {
+    if (isThermalFormat && printEngine === 'RAWBT') {
+      const widthMm = format === 'THERMAL_58MM' ? 58 : 80;
+      const escpos = buildEscPosReceipt(bill, settings, widthMm);
+      sendEscPosViaRawBt(escpos);
+      window.setTimeout(finishAndRedirect, 250);
+      return;
+    }
+
+    const onAfterPrint = () => {
+      window.removeEventListener('afterprint', onAfterPrint);
+      finishAndRedirect();
+    };
+    window.addEventListener('afterprint', onAfterPrint);
     window.print();
   };
 
@@ -54,6 +113,36 @@ export const PrintBillModal: React.FC<PrintBillModalProps> = ({ bill, onClose })
                 </button>
               ))}
             </div>
+
+            {isThermalFormat && (
+              <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleEngineChange('RAWBT')}
+                  title="Print directly to Bluetooth printer via RawBT (skips Android print preview)"
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ${
+                    printEngine === 'RAWBT'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Bluetooth className="w-3.5 h-3.5" />
+                  <span>Direct BT</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEngineChange('SYSTEM')}
+                  title="Use browser / Android system print dialog"
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    printEngine === 'SYSTEM'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>System</span>
+                </button>
+              </div>
+            )}
 
             <button
               onClick={handlePrint}

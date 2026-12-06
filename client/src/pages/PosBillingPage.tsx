@@ -558,7 +558,15 @@ export const PosBillingPage: React.FC = () => {
         }}
       />
 
-      <PrintBillModal bill={printingBill} onClose={() => setPrintingBill(null)} />
+      <PrintBillModal
+        bill={printingBill}
+        onClose={() => setPrintingBill(null)}
+        onPrinted={() => {
+          setMobileCartOpen(false);
+          setProductQuery('');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
     </div>
   );
 };

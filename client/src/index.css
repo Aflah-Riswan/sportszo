@@ -19,6 +19,10 @@
 
 /* Print Styles for Thermal 80mm / 58mm and A4 / A5 Invoices */
 @media print {
+  @page {
+    margin: 4mm;
+  }
+
   body * {
     visibility: hidden !important;
   }
