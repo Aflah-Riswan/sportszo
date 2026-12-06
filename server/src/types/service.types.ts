@@ -42,6 +42,7 @@ export interface IAuthService {
   listOwners(): Promise<OwnerPublicDto[]>;
   createOwner(dto: CreateOwnerDto): Promise<OwnerPublicDto>;
   updateOwner(targetOwnerId: string, dto: UpdateOwnerDto): Promise<OwnerPublicDto>;
+  deleteOwner(targetOwnerId: string, requesterOwnerId: string): Promise<void>;
   changePassword(ownerId: string, dto: ChangePasswordDto): Promise<void>;
 }
 

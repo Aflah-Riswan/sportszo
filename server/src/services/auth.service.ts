@@ -110,6 +110,24 @@ export class AuthService implements IAuthService {
     return this.toPublicDto(updated);
   }
 
+  async deleteOwner(targetOwnerId: string, requesterOwnerId: string): Promise<void> {
+    if (targetOwnerId === requesterOwnerId) {
+      throw new BadRequestError('You cannot remove your own currently signed-in account');
+    }
+
+    const existing = await this.ownerRepo.findById(targetOwnerId);
+    if (!existing) {
+      throw new NotFoundError('Owner account not found');
+    }
+
+    const activeOwners = await this.ownerRepo.findAllActive();
+    if (activeOwners.length <= 1) {
+      throw new BadRequestError('At least one active owner account is required');
+    }
+
+    await this.ownerRepo.deleteById(targetOwnerId);
+  }
+
   async changePassword(ownerId: string, dto: ChangePasswordDto): Promise<void> {
     const owner = await this.ownerRepo.findById(ownerId);
     if (!owner) {

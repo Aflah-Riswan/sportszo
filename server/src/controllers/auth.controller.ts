@@ -40,6 +40,11 @@ export class AuthController {
     res.status(200).json({ success: true, data: owner });
   });
 
+  deleteOwner = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    await this.authService.deleteOwner(String(req.params.id), req.owner!.id);
+    res.status(200).json({ success: true, message: 'Owner account removed' });
+  });
+
   changePassword = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     await this.authService.changePassword(req.owner!.id, req.body as ChangePasswordDto);
     res.status(200).json({ success: true, message: 'Password updated successfully' });

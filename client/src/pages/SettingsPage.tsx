@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Edit3, KeyRound, Plus, Store, Users, X } from 'lucide-react';
+import { Check, Edit3, KeyRound, Plus, Store, Trash2, Users, X } from 'lucide-react';
+import { PasswordInput } from '../components/common/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { settingsApi } from '../services/analytics.service';
 import { authApi } from '../services/auth.service';
 import { Owner, PrintFormat } from '../types';
 
 export const SettingsPage: React.FC = () => {
-  const { settings, refreshSettings } = useAuth();
+  const { owner: currentOwner, settings, refreshSettings } = useAuth();
   const [owners, setOwners] = useState<Owner[]>([]);
 
   const [shopName, setShopName] = useState('');
@@ -33,6 +34,9 @@ export const SettingsPage: React.FC = () => {
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [savingOwner, setSavingOwner] = useState(false);
+  const [removingOwner, setRemovingOwner] = useState<Owner | null>(null);
+  const [removeOwnerError, setRemoveOwnerError] = useState<string | null>(null);
+  const [deletingOwner, setDeletingOwner] = useState(false);
 
   const loadOwners = () => {
     authApi.listOwners().then(setOwners).catch(() => undefined);
@@ -136,6 +140,21 @@ export const SettingsPage: React.FC = () => {
       setOwnerError(err instanceof Error ? err.message : 'Failed to save owner');
     } finally {
       setSavingOwner(false);
+    }
+  };
+
+  const handleConfirmRemoveOwner = async () => {
+    if (!removingOwner) return;
+    setRemoveOwnerError(null);
+    setDeletingOwner(true);
+    try {
+      await authApi.deleteOwner(removingOwner.id);
+      setRemovingOwner(null);
+      loadOwners();
+    } catch (err) {
+      setRemoveOwnerError(err instanceof Error ? err.message : 'Failed to remove owner');
+    } finally {
+      setDeletingOwner(false);
     }
   };
 
@@ -285,25 +304,51 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            {owners.map((o) => (
-              <div
-                key={o.id}
-                className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex justify-between items-center gap-2 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="font-bold text-slate-900 truncate">{o.name}</p>
-                  <p className="text-xs text-slate-500 truncate">{o.email}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openEditOwner(o)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 shrink-0"
+            {owners.map((o) => {
+              const isSelf = currentOwner?.id === o.id;
+              return (
+                <div
+                  key={o.id}
+                  className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex justify-between items-center gap-2 text-sm"
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-bold text-slate-900 truncate">{o.name}</p>
+                      {isSelf && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 truncate">{o.email}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditOwner(o)}
+                      className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    {!isSelf && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRemoveOwnerError(null);
+                          setRemovingOwner(o);
+                        }}
+                        title={`Remove ${o.name}`}
+                        className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-700 text-xs font-semibold flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -326,12 +371,11 @@ export const SettingsPage: React.FC = () => {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Current Password
             </label>
-            <input
-              type="password"
+            <PasswordInput
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              className="py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>
 
@@ -339,13 +383,12 @@ export const SettingsPage: React.FC = () => {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               New Password (min 6 chars)
             </label>
-            <input
-              type="password"
+            <PasswordInput
               required
               minLength={6}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+              className="py-2.5 rounded-xl border border-slate-300 text-sm"
             />
           </div>
 
@@ -428,14 +471,13 @@ export const SettingsPage: React.FC = () => {
                     ? 'Reset Temporary Password (leave blank to keep current)'
                     : 'Temporary Password (min 6 chars) *'}
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   required={!editingOwner}
                   minLength={editingOwner ? undefined : 6}
                   value={ownerPassword}
                   onChange={(e) => setOwnerPassword(e.target.value)}
                   placeholder={editingOwner ? 'Leave blank to keep existing' : 'Enter temp password'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  className="py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
 
@@ -456,6 +498,44 @@ export const SettingsPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Remove Owner Confirmation Modal */}
+      {removingOwner && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 p-6 space-y-4">
+            <h3 className="font-bold text-lg text-slate-900">
+              Remove {removingOwner.name}?
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600">
+              <strong>{removingOwner.email}</strong> will no longer be able to sign in. Existing
+              bills and purchases recorded under their name will still remain in reports.
+            </p>
+            {removeOwnerError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                {removeOwnerError}
+              </div>
+            )}
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setRemovingOwner(null)}
+                disabled={deletingOwner}
+                className="flex-1 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRemoveOwner}
+                disabled={deletingOwner}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white text-sm font-bold"
+              >
+                {deletingOwner ? 'Removing...' : 'Confirm Remove'}
+              </button>
+            </div>
           </div>
         </div>
       )}

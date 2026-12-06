@@ -31,6 +31,12 @@ export function createAuthRoutes(controller: AuthController): Router {
     validateRequest(updateOwnerSchema),
     controller.updateOwner
   );
+  router.delete(
+    '/owners/:id',
+    authenticateOwner,
+    validateRequest(objectIdParamSchema, 'params'),
+    controller.deleteOwner
+  );
   router.post(
     '/change-password',
     authenticateOwner,

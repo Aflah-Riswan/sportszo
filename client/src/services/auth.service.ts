@@ -23,6 +23,10 @@ export const authApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  deleteOwner: (id: string) =>
+    apiRequest<void>(`/auth/owners/${id}`, {
+      method: 'DELETE',
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     apiRequest<void>('/auth/change-password', {
       method: 'POST',

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Trophy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { PasswordInput } from '../components/common/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 
 const QUICK_OWNERS = [
@@ -75,17 +76,14 @@ export const LoginPage: React.FC = () => {
             <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">
               Password
             </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-              />
-            </div>
+            <PasswordInput
+              required
+              leftIcon={<Lock className="w-4 h-4" />}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter password"
+              className="py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
           </div>
 
           <button
