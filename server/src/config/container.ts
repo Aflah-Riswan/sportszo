@@ -50,7 +50,8 @@ export function createContainer() {
     expenseRepo,
     variantRepo,
     productRepo,
-    stockMovementRepo
+    stockMovementRepo,
+    categoryRepo
   );
   const analyticsService = new AnalyticsService(billRepo, variantRepo, expenseRepo);
   const settingsService = new SettingsService(settingsRepo);

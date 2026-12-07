@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExpenseService } from '../../services/expense.service';
 import { IExpense } from '../../types/domain.types';
 import {
+  ICategoryRepository,
   IExpenseRepository,
   IProductRepository,
   IStockMovementRepository,
@@ -167,5 +168,99 @@ describe('ExpenseService', () => {
     expect(salary.paidTo).toBe('Rahul');
     expect(salary.paidAmount).toBe(12000);
     expect(salary.remainingAmount).toBe(0);
+  });
+
+  it('adds purchased items from seller (e.g. skampilo) directly into inventory', async () => {
+    const { expenseRepo, stockMovementRepo } = createRepoMocks();
+    const createdProducts: any[] = [];
+    const createdVariants: any[] = [];
+
+    const productRepo = {
+      findByNameAndCategory: vi.fn(async () => null),
+      create: vi.fn(async (data) => {
+        const p = { ...data, _id: `prod-${createdProducts.length + 1}` };
+        createdProducts.push(p);
+        return p;
+      }),
+      findById: vi.fn(async () => ({ _id: 'prod-existing', name: 'Grip Socks', supplierName: undefined })),
+      updateById: vi.fn(async () => ({})),
+    } as unknown as IProductRepository;
+
+    const variantRepo = {
+      findById: vi.fn(async (id: string) =>
+        id === 'var-existing'
+          ? { _id: 'var-existing', productId: 'prod-existing', stockQty: 5, costPrice: 80 }
+          : null
+      ),
+      findByBarcode: vi.fn(async () => null),
+      create: vi.fn(async (data) => {
+        const v = { ...data, _id: `var-${createdVariants.length + 1}` };
+        createdVariants.push(v);
+        return v;
+      }),
+      adjustStockAtomic: vi.fn(async (_id: string, delta: number) => ({
+        _id: 'var-existing',
+        productId: 'prod-existing',
+        stockQty: 5 + delta,
+      })),
+      updateById: vi.fn(async () => ({})),
+    } as unknown as IVariantRepository;
+
+    const categoryRepo = {
+      findById: vi.fn(async () => ({ _id: 'cat-1', name: 'Boots' })),
+    } as unknown as ICategoryRepository;
+
+    const service = new ExpenseService(
+      expenseRepo,
+      variantRepo,
+      productRepo,
+      stockMovementRepo,
+      categoryRepo
+    );
+
+    const purchase = await service.createExpense(
+      {
+        title: 'Skampilo Sports Order',
+        category: 'STOCK_PURCHASE',
+        supplierName: 'skampilo',
+        paymentMethod: 'CASH',
+        paidAmount: 2500,
+        items: [
+          {
+            itemName: 'Predator Boots',
+            quantity: 4,
+            unitPrice: 800,
+            addToInventory: true,
+            inventoryMode: 'NEW',
+            categoryId: 'cat-1',
+            sellingPrice: 1200,
+            fit: 'Senior',
+            size: 'UK 8',
+            color: 'Black',
+          },
+          {
+            itemName: 'Grip Socks',
+            quantity: 10,
+            unitPrice: 90,
+            addToInventory: true,
+            inventoryMode: 'EXISTING',
+            variantId: 'var-existing',
+          },
+        ],
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(createdProducts).toHaveLength(1);
+    expect(createdProducts[0].name).toBe('Predator Boots');
+    expect(createdProducts[0].supplierName).toBe('skampilo');
+    expect(createdVariants).toHaveLength(1);
+    expect(createdVariants[0].stockQty).toBe(4);
+    expect(createdVariants[0].sellingPrice).toBe(1200);
+    expect(variantRepo.adjustStockAtomic).toHaveBeenCalledWith('var-existing', 10);
+    expect(stockMovementRepo.create).toHaveBeenCalledTimes(2);
+    expect(purchase.items?.[0].variantId).toBe('var-1');
+    expect(purchase.items?.[1].variantId).toBe('var-existing');
   });
 });

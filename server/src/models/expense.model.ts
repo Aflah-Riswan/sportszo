@@ -22,6 +22,8 @@ const purchaseItemSchema = new Schema(
     lineTotal: { type: Number, required: true, min: 0 },
     returnedQty: { type: Number, min: 0, default: 0 },
     returnedAmount: { type: Number, min: 0, default: 0 },
+    productId: { type: Schema.Types.ObjectId, ref: 'Product' },
+    variantId: { type: Schema.Types.ObjectId, ref: 'ProductVariant' },
   },
   { _id: false }
 );

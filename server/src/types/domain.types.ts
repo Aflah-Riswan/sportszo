@@ -198,6 +198,8 @@ export interface IPurchaseItem {
   lineTotal: number;
   returnedQty?: number;
   returnedAmount?: number;
+  productId?: string;
+  variantId?: string;
 }
 
 export interface IPurchasePayment {

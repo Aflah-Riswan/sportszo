@@ -9,6 +9,7 @@ import {
   CreditCard,
   Eye,
   EyeOff,
+  PackageCheck,
   Plus,
   QrCode,
   RotateCcw,
@@ -21,8 +22,10 @@ import { Link } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
 import { expenseApi } from '../services/expense.service';
 import { inventoryApi } from '../services/inventory.service';
-import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
+import { Category, Expense, ExpenseCategory, ExpenseSummary, Product } from '../types';
 import { formatDateOnly, formatINR } from '../utils/format';
+
+const FIT_OPTIONS = ['Senior', 'Junior', 'Kids', 'Unisex / Free Fit'];
 
 const EXPENSE_CATEGORIES: Array<{ value: ExpenseCategory; label: string }> = [
   { value: 'STOCK_PURCHASE', label: 'Product Stock Purchase' },
@@ -33,13 +36,41 @@ interface DraftPurchaseItem {
   itemName: string;
   quantity: string;
   unitPrice: string;
+  addToInventory: boolean;
+  inventoryMode: 'NEW' | 'EXISTING';
+  categoryId: string;
+  brand: string;
+  sellingPrice: string;
+  fit: string;
+  size: string;
+  color: string;
+  barcode: string;
+  existingProductId: string;
+  existingVariantId: string;
 }
 
-const EMPTY_ITEM: DraftPurchaseItem = { itemName: '', quantity: '1', unitPrice: '' };
+const createEmptyItem = (defaultCatId = ''): DraftPurchaseItem => ({
+  itemName: '',
+  quantity: '1',
+  unitPrice: '',
+  addToInventory: false,
+  inventoryMode: 'NEW',
+  categoryId: defaultCatId,
+  brand: '',
+  sellingPrice: '',
+  fit: 'Senior',
+  size: '',
+  color: '',
+  barcode: '',
+  existingProductId: '',
+  existingVariantId: '',
+});
 
 export const ExpensesPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [suppliers, setSuppliers] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [inventoryProducts, setInventoryProducts] = useState<Product[]>([]);
   const [summary, setSummary] = useState<ExpenseSummary>({
     totalAmount: 0,
     totalBilled: 0,
@@ -70,7 +101,7 @@ export const ExpensesPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [useItemized, setUseItemized] = useState(true);
-  const [draftItems, setDraftItems] = useState<DraftPurchaseItem[]>([{ ...EMPTY_ITEM }]);
+  const [draftItems, setDraftItems] = useState<DraftPurchaseItem[]>([createEmptyItem()]);
   const [flatAmount, setFlatAmount] = useState('');
   const [paidAmountInput, setPaidAmountInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI'>('CASH');
@@ -101,7 +132,7 @@ export const ExpensesPage: React.FC = () => {
   const loadExpenses = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, supplierList] = await Promise.all([
+      const [res, supplierList, catList, prodRes] = await Promise.all([
         expenseApi.list({
           category: filterCat,
           categoryGroup: filterCat ? undefined : 'PURCHASES',
@@ -113,10 +144,14 @@ export const ExpensesPage: React.FC = () => {
           limit: 120,
         }),
         inventoryApi.listSuppliers().catch(() => [] as string[]),
+        inventoryApi.getCategories(true).catch(() => [] as Category[]),
+        inventoryApi.getProducts({ limit: 200 }).catch(() => ({ items: [] as Product[] })),
       ]);
       setExpenses(res.expenses.items);
       setSummary(res.summary);
       setSuppliers(supplierList);
+      setCategories(catList);
+      setInventoryProducts(prodRes.items.filter((p) => !p.isCustomService));
     } finally {
       setLoading(false);
     }
@@ -147,7 +182,7 @@ export const ExpensesPage: React.FC = () => {
     setTitle('');
     setSupplierName('');
     setUseItemized(true);
-    setDraftItems([{ itemName: '', quantity: '1', unitPrice: '' }]);
+    setDraftItems([createEmptyItem(categories[0]?._id || '')]);
     setFlatAmount('');
     setPaidAmountInput('');
     setPaymentMethod('CASH');
@@ -157,16 +192,34 @@ export const ExpensesPage: React.FC = () => {
   };
 
   const handleAddItemRow = () => {
-    setDraftItems((prev) => [...prev, { ...EMPTY_ITEM }]);
+    setDraftItems((prev) => [...prev, createEmptyItem(categories[0]?._id || '')]);
   };
 
   const handleRemoveItemRow = (idx: number) => {
     setDraftItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
   };
 
-  const handleUpdateItemRow = (idx: number, field: keyof DraftPurchaseItem, value: string) => {
+  const handleUpdateItemRow = (
+    idx: number,
+    field: keyof DraftPurchaseItem,
+    value: string | boolean
+  ) => {
     setDraftItems((prev) =>
-      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const next = { ...row, [field]: value };
+        if (field === 'addToInventory' && value === true && !next.categoryId && categories[0]) {
+          next.categoryId = categories[0]._id;
+        }
+        if (field === 'existingProductId') {
+          const prod = inventoryProducts.find((p) => p._id === value);
+          next.existingVariantId = prod?.variants[0]?._id || '';
+          if (prod && !next.itemName.trim()) {
+            next.itemName = prod.name;
+          }
+        }
+        return next;
+      })
     );
   };
 
@@ -180,18 +233,56 @@ export const ExpensesPage: React.FC = () => {
     }
 
     if (useItemized) {
-      const parsedItems = draftItems
-        .filter((r) => r.itemName.trim())
-        .map((r) => ({
-          itemName: r.itemName.trim(),
-          quantity: Math.max(1, parseInt(r.quantity, 10) || 1),
-          unitPrice: Math.max(0, Number(r.unitPrice) || 0),
-        }));
-
-      if (parsedItems.length === 0 || itemizedTotal <= 0) {
+      const nonEmptyRows = draftItems.filter((r) => r.itemName.trim());
+      if (nonEmptyRows.length === 0 || itemizedTotal <= 0) {
         setFormError('Add at least one item with item name, quantity, and price.');
         return;
       }
+
+      for (const r of nonEmptyRows) {
+        if (!r.addToInventory) continue;
+        if (r.inventoryMode === 'EXISTING') {
+          if (!r.existingVariantId) {
+            setFormError(`Please select an existing product & variant for "${r.itemName}".`);
+            return;
+          }
+        } else {
+          if (!r.categoryId) {
+            setFormError(`Please select a category to add "${r.itemName}" into Inventory.`);
+            return;
+          }
+          if (r.sellingPrice.trim() === '' || Number(r.sellingPrice) < 0) {
+            setFormError(`Please enter a valid Selling Price for "${r.itemName}".`);
+            return;
+          }
+        }
+      }
+
+      const parsedItems = nonEmptyRows.map((r) => ({
+        itemName: r.itemName.trim(),
+        quantity: Math.max(1, parseInt(r.quantity, 10) || 1),
+        unitPrice: Math.max(0, Number(r.unitPrice) || 0),
+        ...(r.addToInventory
+          ? r.inventoryMode === 'EXISTING'
+            ? {
+                addToInventory: true,
+                inventoryMode: 'EXISTING' as const,
+                productId: r.existingProductId || undefined,
+                variantId: r.existingVariantId,
+              }
+            : {
+                addToInventory: true,
+                inventoryMode: 'NEW' as const,
+                categoryId: r.categoryId,
+                brand: r.brand.trim() || undefined,
+                sellingPrice: Math.max(0, Number(r.sellingPrice) || 0),
+                fit: r.fit.trim() || undefined,
+                size: r.size.trim() || undefined,
+                color: r.color.trim() || undefined,
+                barcode: r.barcode.trim() || undefined,
+              }
+          : {}),
+      }));
 
       setSaving(true);
       try {
@@ -735,7 +826,15 @@ export const ExpensesPage: React.FC = () => {
                           return (
                             <tr key={idx}>
                               <td className="px-3 py-2 font-semibold text-slate-900">
-                                {item.itemName}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span>{item.itemName}</span>
+                                  {item.variantId && (
+                                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold inline-flex items-center gap-1">
+                                      <PackageCheck className="w-3 h-3" />
+                                      In Inventory
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3 py-2 text-right">{item.quantity}</td>
                               <td className="px-3 py-2 text-right">{formatINR(item.unitPrice)}</td>
@@ -949,64 +1048,276 @@ export const ExpensesPage: React.FC = () => {
                       (Math.max(0, Number(row.quantity) || 0) *
                         Math.max(0, Number(row.unitPrice) || 0)) ||
                       0;
+                    const chosenProduct = inventoryProducts.find(
+                      (p) => p._id === row.existingProductId
+                    );
                     return (
                       <div
                         key={idx}
-                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-12 gap-2 items-end"
+                        className={`p-3 rounded-2xl border space-y-2.5 transition-all ${
+                          row.addToInventory
+                            ? 'bg-emerald-50/50 border-emerald-300'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
                       >
-                        <div className="col-span-12 sm:col-span-5">
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                            Item Name *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. Socks, Boots, Jersey"
-                            value={row.itemName}
-                            onChange={(e) => handleUpdateItemRow(idx, 'itemName', e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                          />
+                        <div className="grid grid-cols-12 gap-2 items-end">
+                          <div className="col-span-12 sm:col-span-5">
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              Item Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Socks, Boots, Jersey"
+                              value={row.itemName}
+                              onChange={(e) => handleUpdateItemRow(idx, 'itemName', e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              Qty *
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              required
+                              value={row.quantity}
+                              onChange={(e) => handleUpdateItemRow(idx, 'quantity', e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="col-span-5 sm:col-span-3">
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              Cost Price (₹) *
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              required
+                              placeholder="0"
+                              value={row.unitPrice}
+                              onChange={(e) => handleUpdateItemRow(idx, 'unitPrice', e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="col-span-3 sm:col-span-2 flex items-center justify-between gap-1 pb-1.5">
+                            <span className="text-xs font-extrabold text-slate-800">
+                              {formatINR(line)}
+                            </span>
+                            {draftItems.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItemRow(idx)}
+                                className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div className="col-span-4 sm:col-span-2">
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                            Qty *
+
+                        {/* Add directly to Inventory toggle */}
+                        <div className="pt-2 border-t border-slate-200/80 space-y-2.5">
+                          <label className="inline-flex items-center gap-2 text-xs font-bold text-emerald-900 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={row.addToInventory}
+                              onChange={(e) =>
+                                handleUpdateItemRow(idx, 'addToInventory', e.target.checked)
+                              }
+                              className="rounded border-emerald-400 text-emerald-600"
+                            />
+                            <PackageCheck className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Also add this item directly into Inventory (+{row.quantity || 1} stock)</span>
                           </label>
-                          <input
-                            type="number"
-                            min="1"
-                            required
-                            value={row.quantity}
-                            onChange={(e) => handleUpdateItemRow(idx, 'quantity', e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                          />
-                        </div>
-                        <div className="col-span-5 sm:col-span-3">
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                            Unit Price (₹) *
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            required
-                            placeholder="0"
-                            value={row.unitPrice}
-                            onChange={(e) => handleUpdateItemRow(idx, 'unitPrice', e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                          />
-                        </div>
-                        <div className="col-span-3 sm:col-span-2 flex items-center justify-between gap-1 pb-1.5">
-                          <span className="text-xs font-extrabold text-slate-800">
-                            {formatINR(line)}
-                          </span>
-                          {draftItems.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveItemRow(idx)}
-                              className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+
+                          {row.addToInventory && (
+                            <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-2.5">
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateItemRow(idx, 'inventoryMode', 'NEW')}
+                                  className={`px-3 py-1 rounded-lg text-[11px] font-bold border ${
+                                    row.inventoryMode === 'NEW'
+                                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                                  }`}
+                                >
+                                  Create New Product
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateItemRow(idx, 'inventoryMode', 'EXISTING')
+                                  }
+                                  className={`px-3 py-1 rounded-lg text-[11px] font-bold border ${
+                                    row.inventoryMode === 'EXISTING'
+                                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                                  }`}
+                                >
+                                  Restock Existing Product
+                                </button>
+                              </div>
+
+                              {row.inventoryMode === 'EXISTING' ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Select Existing Product *
+                                    </label>
+                                    <select
+                                      value={row.existingProductId}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'existingProductId', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    >
+                                      <option value="">-- Choose Product --</option>
+                                      {inventoryProducts.map((p) => (
+                                        <option key={p._id} value={p._id}>
+                                          {p.name} ({p.categoryName})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Select Variant *
+                                    </label>
+                                    <select
+                                      value={row.existingVariantId}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'existingVariantId', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    >
+                                      <option value="">-- Choose Variant --</option>
+                                      {(chosenProduct?.variants || []).map((v) => (
+                                        <option key={v._id} value={v._id}>
+                                          {v.variantLabel} (Stock: {v.stockQty} • Sell:{' '}
+                                          {formatINR(v.sellingPrice)})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Category *
+                                    </label>
+                                    <select
+                                      value={row.categoryId}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'categoryId', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    >
+                                      <option value="">Select Category</option>
+                                      {categories.map((c) => (
+                                        <option key={c._id} value={c._id}>
+                                          {c.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Selling Price (₹) *
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      required
+                                      placeholder="e.g. 599"
+                                      value={row.sellingPrice}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'sellingPrice', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Fit Type
+                                    </label>
+                                    <select
+                                      value={row.fit}
+                                      onChange={(e) => handleUpdateItemRow(idx, 'fit', e.target.value)}
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    >
+                                      <option value="">Standard</option>
+                                      {FIT_OPTIONS.map((f) => (
+                                        <option key={f} value={f}>
+                                          {f}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Size (Opt)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      placeholder="e.g. L, UK 8"
+                                      value={row.size}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'size', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Color (Opt)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      placeholder="e.g. Black"
+                                      value={row.color}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'color', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Brand (Opt)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      placeholder="e.g. Nivia"
+                                      value={row.brand}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'brand', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                                    />
+                                  </div>
+                                  <div className="col-span-2 sm:col-span-3">
+                                    <label className="block text-[10.5px] font-bold text-slate-600 mb-1">
+                                      Barcode (Optional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      placeholder="Scan or type barcode"
+                                      value={row.barcode}
+                                      onChange={(e) =>
+                                        handleUpdateItemRow(idx, 'barcode', e.target.value)
+                                      }
+                                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>

@@ -19,12 +19,23 @@ export class ExpenseRepository
 
   private mapExpenseDoc(d: Record<string, unknown>): IExpense {
     const paymentsRaw = Array.isArray(d.payments) ? d.payments : [];
+    const itemsRaw = Array.isArray(d.items) ? d.items : [];
     return {
       ...this.toDomain(d),
       recordedBy: String(d.recordedBy),
       deletedBy: d.deletedBy ? String(d.deletedBy) : undefined,
       productId: d.productId ? String(d.productId) : undefined,
       variantId: d.variantId ? String(d.variantId) : undefined,
+      items: itemsRaw.map((it: Record<string, unknown>) => ({
+        itemName: String(it.itemName ?? ''),
+        quantity: Number(it.quantity ?? 0),
+        unitPrice: Number(it.unitPrice ?? 0),
+        lineTotal: Number(it.lineTotal ?? 0),
+        returnedQty: it.returnedQty !== undefined ? Number(it.returnedQty) : 0,
+        returnedAmount: it.returnedAmount !== undefined ? Number(it.returnedAmount) : 0,
+        productId: it.productId ? String(it.productId) : undefined,
+        variantId: it.variantId ? String(it.variantId) : undefined,
+      })),
       payments: paymentsRaw.map((p: Record<string, unknown>) => ({
         amount: Number(p.amount ?? 0),
         paymentMethod: (p.paymentMethod as 'CASH' | 'UPI') || 'CASH',

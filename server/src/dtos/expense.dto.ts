@@ -4,6 +4,17 @@ export const purchaseItemInputSchema = z.object({
   itemName: z.string().trim().min(1, 'Item name is required').max(140),
   quantity: z.number().int().min(1, 'Quantity must be at least 1'),
   unitPrice: z.number().min(0, 'Unit price cannot be negative'),
+  addToInventory: z.boolean().optional(),
+  inventoryMode: z.enum(['NEW', 'EXISTING']).optional(),
+  productId: z.string().trim().optional(),
+  variantId: z.string().trim().optional(),
+  categoryId: z.string().trim().optional(),
+  brand: z.string().trim().max(80).optional(),
+  sellingPrice: z.number().min(0, 'Selling price cannot be negative').optional(),
+  fit: z.string().trim().max(40).optional(),
+  size: z.string().trim().max(40).optional(),
+  color: z.string().trim().max(40).optional(),
+  barcode: z.string().trim().max(80).optional(),
 });
 
 export const createExpenseSchema = z

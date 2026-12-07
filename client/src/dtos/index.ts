@@ -129,6 +129,17 @@ export interface PurchaseItemInputDto {
   itemName: string;
   quantity: number;
   unitPrice: number;
+  addToInventory?: boolean;
+  inventoryMode?: 'NEW' | 'EXISTING';
+  productId?: string;
+  variantId?: string;
+  categoryId?: string;
+  brand?: string;
+  sellingPrice?: number;
+  fit?: string;
+  size?: string;
+  color?: string;
+  barcode?: string;
 }
 
 export interface CreateExpenseDto {

@@ -4,10 +4,17 @@ import {
   ReturnPurchaseItemDto,
   SoftDeleteExpenseDto,
 } from '../dtos/expense.dto';
-import { IExpense, IPurchaseItem, IPurchasePayment, ISellerReturn } from '../types/domain.types';
+import {
+  IExpense,
+  IPurchaseItem,
+  IPurchasePayment,
+  ISellerReturn,
+  IVariantAttributes,
+} from '../types/domain.types';
 import {
   ExpenseQueryFilter,
   ExpenseSummary,
+  ICategoryRepository,
   IExpenseRepository,
   IProductRepository,
   IStockMovementRepository,
@@ -16,7 +23,8 @@ import {
   SellerPayableSummary,
 } from '../types/repository.types';
 import { IExpenseService } from '../types/service.types';
-import { BadRequestError, NotFoundError } from '../utils/appError';
+import { BadRequestError, ConflictError, NotFoundError } from '../utils/appError';
+import { buildVariantLabel, generateSku } from '../utils/codeGenerator';
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
@@ -27,7 +35,8 @@ export class ExpenseService implements IExpenseService {
     private readonly expenseRepo: IExpenseRepository,
     private readonly variantRepo: IVariantRepository,
     private readonly productRepo: IProductRepository,
-    private readonly stockMovementRepo: IStockMovementRepository
+    private readonly stockMovementRepo: IStockMovementRepository,
+    private readonly categoryRepo?: ICategoryRepository
   ) {}
 
   async createExpense(
@@ -79,14 +88,167 @@ export class ExpenseService implements IExpenseService {
       productId = undefined;
     }
 
-    const items: IPurchaseItem[] = (dto.items ?? []).map((it) => ({
-      itemName: it.itemName.trim(),
-      quantity: it.quantity,
-      unitPrice: roundMoney(it.unitPrice),
-      lineTotal: roundMoney(it.quantity * it.unitPrice),
-      returnedQty: 0,
-      returnedAmount: 0,
-    }));
+    const supplierClean = dto.supplierName?.trim() || undefined;
+    const rawItems = dto.items ?? [];
+
+    // Validate all per-item inventory sync inputs before updating stock
+    const seenBarcodes = new Set<string>();
+    for (const it of rawItems) {
+      if (!it.addToInventory) continue;
+      const mode = it.inventoryMode || (it.variantId ? 'EXISTING' : 'NEW');
+      if (mode === 'EXISTING') {
+        if (!it.variantId) {
+          throw new BadRequestError(
+            `Please select an existing variant for "${it.itemName}" or choose New Product`
+          );
+        }
+        const v = await this.variantRepo.findById(it.variantId);
+        if (!v) {
+          throw new NotFoundError(`Selected variant for "${it.itemName}" was not found`);
+        }
+      } else {
+        if (!it.categoryId) {
+          throw new BadRequestError(`Please select a category for "${it.itemName}"`);
+        }
+        if (this.categoryRepo) {
+          const cat = await this.categoryRepo.findById(it.categoryId);
+          if (!cat) {
+            throw new NotFoundError(`Selected category for "${it.itemName}" was not found`);
+          }
+        }
+        if (it.sellingPrice === undefined || it.sellingPrice < 0) {
+          throw new BadRequestError(`Please enter a valid selling price for "${it.itemName}"`);
+        }
+        const barcodeClean = it.barcode?.trim();
+        if (barcodeClean) {
+          if (seenBarcodes.has(barcodeClean)) {
+            throw new ConflictError(`Duplicate barcode "${barcodeClean}" within purchase items`);
+          }
+          seenBarcodes.add(barcodeClean);
+          const dup = await this.variantRepo.findByBarcode(barcodeClean);
+          if (dup) {
+            throw new ConflictError(`Barcode "${barcodeClean}" is already assigned to another item`);
+          }
+        }
+      }
+    }
+
+    const items: IPurchaseItem[] = [];
+    for (const it of rawItems) {
+      let linkedProductId: string | undefined;
+      let linkedVariantId: string | undefined;
+
+      if (it.addToInventory) {
+        const mode = it.inventoryMode || (it.variantId ? 'EXISTING' : 'NEW');
+
+        if (mode === 'EXISTING' && it.variantId) {
+          const existingVar = await this.variantRepo.findById(it.variantId);
+          if (existingVar) {
+            const updatedVar = await this.variantRepo.adjustStockAtomic(it.variantId, it.quantity);
+            if (!updatedVar) {
+              throw new BadRequestError(`Failed to update stock for "${it.itemName}"`);
+            }
+            if (it.unitPrice > 0) {
+              await this.variantRepo.updateById(it.variantId, {
+                costPrice: roundMoney(it.unitPrice),
+              });
+            }
+            if (supplierClean) {
+              const parentProd = await this.productRepo.findById(existingVar.productId);
+              if (parentProd && !parentProd.supplierName) {
+                await this.productRepo.updateById(parentProd._id, {
+                  supplierName: supplierClean,
+                });
+              }
+            }
+            await this.stockMovementRepo.create({
+              variantId: existingVar._id,
+              productId: existingVar.productId,
+              type: 'IN',
+              quantityChange: it.quantity,
+              previousStock: existingVar.stockQty,
+              newStock: updatedVar.stockQty,
+              reason: supplierClean
+                ? `Purchased from ${supplierClean} (${dto.title})`
+                : `Purchase restock (${dto.title})`,
+              performedBy: ownerId,
+              performedByName: ownerName,
+            });
+            linkedProductId = existingVar.productId;
+            linkedVariantId = existingVar._id;
+          }
+        } else if (mode === 'NEW' && it.categoryId) {
+          const cleanName = it.itemName.trim();
+          const existingProd = await this.productRepo.findByNameAndCategory(cleanName, it.categoryId);
+          const product =
+            existingProd ??
+            (await this.productRepo.create({
+              name: cleanName,
+              categoryId: it.categoryId,
+              brand: it.brand?.trim() || undefined,
+              supplierName: supplierClean,
+              isCustomService: false,
+              hasVariants: true,
+              isActive: true,
+              createdBy: ownerId,
+            }));
+
+          if (existingProd && supplierClean && !existingProd.supplierName) {
+            await this.productRepo.updateById(existingProd._id, { supplierName: supplierClean });
+          }
+
+          const attrs: IVariantAttributes = {
+            ...(it.fit?.trim() ? { fit: it.fit.trim() } : {}),
+            ...(it.size?.trim() ? { size: it.size.trim() } : {}),
+            ...(it.color?.trim() ? { color: it.color.trim() } : {}),
+          };
+          const variantLabel = buildVariantLabel(attrs);
+          const sku = generateSku(product.name, attrs);
+
+          const createdVar = await this.variantRepo.create({
+            productId: product._id,
+            sku,
+            barcode: it.barcode?.trim() || undefined,
+            variantLabel,
+            attributes: attrs,
+            costPrice: roundMoney(it.unitPrice),
+            sellingPrice: roundMoney(it.sellingPrice ?? it.unitPrice),
+            stockQty: it.quantity,
+            lowStockThreshold: 5,
+            isActive: true,
+            createdBy: ownerId,
+          });
+
+          await this.stockMovementRepo.create({
+            variantId: createdVar._id,
+            productId: product._id,
+            type: 'IN',
+            quantityChange: it.quantity,
+            previousStock: 0,
+            newStock: it.quantity,
+            reason: supplierClean
+              ? `Added from seller purchase: ${supplierClean} (${dto.title})`
+              : `Added from purchase (${dto.title})`,
+            performedBy: ownerId,
+            performedByName: ownerName,
+          });
+
+          linkedProductId = product._id;
+          linkedVariantId = createdVar._id;
+        }
+      }
+
+      items.push({
+        itemName: it.itemName.trim(),
+        quantity: it.quantity,
+        unitPrice: roundMoney(it.unitPrice),
+        lineTotal: roundMoney(it.quantity * it.unitPrice),
+        returnedQty: 0,
+        returnedAmount: 0,
+        productId: linkedProductId,
+        variantId: linkedVariantId,
+      });
+    }
 
     const grossAmount =
       items.length > 0
