@@ -57,7 +57,7 @@ const expenseSchema = new Schema<ExpenseDocument>(
     title: { type: String, required: true, trim: true },
     category: {
       type: String,
-      enum: ['STOCK_PURCHASE', 'OTHER'],
+      enum: ['STOCK_PURCHASE', 'ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'OTHER'],
       required: true,
     },
     amount: { type: Number, required: true, min: 0 },
@@ -75,6 +75,7 @@ const expenseSchema = new Schema<ExpenseDocument>(
     },
     expenseDate: { type: Date, required: true, default: Date.now },
     supplierName: { type: String, trim: true },
+    paidTo: { type: String, trim: true },
     items: { type: [purchaseItemSchema], default: [] },
     payments: { type: [purchasePaymentSchema], default: [] },
     returns: { type: [sellerReturnSchema], default: [] },

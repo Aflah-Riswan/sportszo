@@ -132,6 +132,7 @@ export class ExpenseService implements IExpenseService {
       paymentMethod: dto.paymentMethod,
       expenseDate: txDate,
       supplierName: dto.supplierName?.trim() || undefined,
+      paidTo: dto.paidTo?.trim() || undefined,
       items,
       payments,
       returns: [],

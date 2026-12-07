@@ -41,7 +41,13 @@ export class ExpenseRepository
     if (!filter.includeDeleted) {
       query.status = { $ne: 'DELETED' };
     }
-    if (filter.category) query.category = filter.category;
+    if (filter.category) {
+      query.category = filter.category;
+    } else if (filter.categoryGroup === 'PURCHASES') {
+      query.category = 'STOCK_PURCHASE';
+    } else if (filter.categoryGroup === 'SHOP_EXPENSES') {
+      query.category = { $in: ['ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'OTHER'] };
+    }
     if (filter.paymentMethod) query.paymentMethod = filter.paymentMethod;
     if (filter.supplierName && filter.supplierName.trim()) {
       const escaped = filter.supplierName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,6 +75,7 @@ export class ExpenseRepository
       const searchConds = [
         { title: regex },
         { supplierName: regex },
+        { paidTo: regex },
         { productName: regex },
         { 'items.itemName': regex },
         { notes: regex },
@@ -119,6 +126,24 @@ export class ExpenseRepository
           totalBilled: { $sum: { $ifNull: ['$totalAmount', '$amount'] } },
           totalRemaining: { $sum: { $ifNull: ['$remainingAmount', 0] } },
           totalReturned: { $sum: { $ifNull: ['$returnedAmount', 0] } },
+          stockPurchaseAmount: {
+            $sum: {
+              $cond: [
+                { $eq: ['$category', 'STOCK_PURCHASE'] },
+                { $ifNull: ['$paidAmount', '$amount'] },
+                0,
+              ],
+            },
+          },
+          shopExpenseAmount: {
+            $sum: {
+              $cond: [
+                { $ne: ['$category', 'STOCK_PURCHASE'] },
+                { $ifNull: ['$paidAmount', '$amount'] },
+                0,
+              ],
+            },
+          },
           cashAmount: {
             $sum: {
               $ifNull: [
@@ -152,6 +177,8 @@ export class ExpenseRepository
         totalBilled: 0,
         totalRemaining: 0,
         totalReturned: 0,
+        stockPurchaseAmount: 0,
+        shopExpenseAmount: 0,
         cashAmount: 0,
         upiAmount: 0,
         bankAmount: 0,

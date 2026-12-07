@@ -146,4 +146,26 @@ describe('ExpenseService', () => {
       )
     ).rejects.toThrow(/exceeds remaining balance/i);
   });
+
+  it('logs shop operating expenses (electricity, rent, employee salary) with paidTo recipient', async () => {
+    const { expenseRepo, variantRepo, productRepo, stockMovementRepo } = createRepoMocks();
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    const salary = await service.createExpense(
+      {
+        title: 'December Staff Salary',
+        category: 'SALARY',
+        amount: 12000,
+        paidTo: 'Rahul',
+        paymentMethod: 'UPI',
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(salary.category).toBe('SALARY');
+    expect(salary.paidTo).toBe('Rahul');
+    expect(salary.paidAmount).toBe(12000);
+    expect(salary.remainingAmount).toBe(0);
+  });
 });

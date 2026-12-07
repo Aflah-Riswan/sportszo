@@ -182,7 +182,13 @@ export interface IShopSettings {
   updatedAt: Date;
 }
 
-export type ExpenseCategory = 'STOCK_PURCHASE' | 'OTHER';
+export type ExpenseCategory =
+  | 'STOCK_PURCHASE'
+  | 'ELECTRICITY'
+  | 'RENT'
+  | 'SALARY'
+  | 'MAINTENANCE'
+  | 'OTHER';
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
 
 export interface IPurchaseItem {
@@ -229,6 +235,7 @@ export interface IExpense {
   paymentMethod: 'CASH' | 'UPI';
   expenseDate: Date;
   supplierName?: string;
+  paidTo?: string;
   items?: IPurchaseItem[];
   payments?: IPurchasePayment[];
   returns?: ISellerReturn[];

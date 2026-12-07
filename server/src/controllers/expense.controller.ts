@@ -32,6 +32,9 @@ export class ExpenseController {
 
     const result = await this.expenseService.listExpenses({
       category: req.query.category ? (String(req.query.category) as ExpenseCategory) : undefined,
+      categoryGroup: req.query.categoryGroup
+        ? (String(req.query.categoryGroup) as 'PURCHASES' | 'SHOP_EXPENSES')
+        : undefined,
       paymentMethod: req.query.paymentMethod
         ? (String(req.query.paymentMethod) as 'CASH' | 'UPI')
         : undefined,

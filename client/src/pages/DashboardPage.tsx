@@ -296,6 +296,10 @@ export const DashboardPage: React.FC = () => {
             {formatINR(metrics.totalExpense.totalAmount)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Stock {formatINR(metrics.totalExpense.stockPurchaseAmount ?? metrics.totalExpense.totalAmount)} • Shop{' '}
+            {formatINR(metrics.totalExpense.shopExpenseAmount ?? 0)}
+          </p>
+          <p className="text-[11px] max-sm:text-[10px] text-slate-500 leading-snug">
             Cash {formatINR(metrics.totalExpense.cashAmount)} • QR {formatINR(metrics.totalExpense.upiAmount)}
           </p>
           {(metrics.totalExpense.totalRemaining ?? 0) > 0 && (

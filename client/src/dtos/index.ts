@@ -140,6 +140,7 @@ export interface CreateExpenseDto {
   paymentMethod: 'CASH' | 'UPI';
   expenseDate?: string;
   supplierName?: string;
+  paidTo?: string;
   notes?: string;
 }
 

@@ -8,13 +8,14 @@ export const purchaseItemInputSchema = z.object({
 
 export const createExpenseSchema = z
   .object({
-    title: z.string().trim().min(2, 'Purchase title is required').max(140),
-    category: z.enum(['STOCK_PURCHASE', 'OTHER']),
+    title: z.string().trim().min(2, 'Expense title is required').max(140),
+    category: z.enum(['STOCK_PURCHASE', 'ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'OTHER']),
     amount: z.number().min(0).optional(),
     paidAmount: z.number().min(0).optional(),
     paymentMethod: z.enum(['CASH', 'UPI']),
     expenseDate: z.string().optional(),
     supplierName: z.string().trim().max(120).optional(),
+    paidTo: z.string().trim().max(120).optional(),
     items: z.array(purchaseItemInputSchema).optional(),
     productId: z.string().trim().optional(),
     variantId: z.string().trim().optional(),

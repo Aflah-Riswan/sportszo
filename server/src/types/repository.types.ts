@@ -144,6 +144,7 @@ export interface IBillRepository extends IBaseRepository<IBill> {
 
 export interface ExpenseQueryFilter {
   category?: ExpenseCategory;
+  categoryGroup?: 'PURCHASES' | 'SHOP_EXPENSES';
   paymentMethod?: 'CASH' | 'UPI';
   supplierName?: string;
   paymentStatus?: 'PAID' | 'PARTIAL' | 'UNPAID' | 'PENDING';
@@ -160,6 +161,8 @@ export interface ExpenseSummary {
   totalBilled?: number;
   totalRemaining?: number;
   totalReturned?: number;
+  stockPurchaseAmount?: number;
+  shopExpenseAmount?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;

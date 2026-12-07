@@ -15,6 +15,9 @@ const TransactionsPage = lazy(() =>
 const ExpensesPage = lazy(() =>
   import('./pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
 );
+const ShopExpensesPage = lazy(() =>
+  import('./pages/ShopExpensesPage').then((m) => ({ default: m.ShopExpensesPage }))
+);
 const InventoryPage = lazy(() =>
   import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))
 );
@@ -71,6 +74,7 @@ export const App: React.FC = () => {
                   <Route path="sales" element={<TransactionsPage />} />
                   <Route path="transactions" element={<Navigate to="/sales" replace />} />
                   <Route path="expenses" element={<ExpensesPage />} />
+                  <Route path="shop-expenses" element={<ShopExpensesPage />} />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="settings" element={<SettingsPage />} />

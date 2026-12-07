@@ -17,6 +17,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce';
 import { expenseApi } from '../services/expense.service';
 import { inventoryApi } from '../services/inventory.service';
@@ -103,6 +104,7 @@ export const ExpensesPage: React.FC = () => {
       const [res, supplierList] = await Promise.all([
         expenseApi.list({
           category: filterCat,
+          categoryGroup: filterCat ? undefined : 'PURCHASES',
           paymentMethod: filterMode,
           supplierName: filterSupplier || undefined,
           paymentStatus: filterPayStatus,
@@ -354,6 +356,24 @@ export const ExpensesPage: React.FC = () => {
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {/* Quick Tab Switcher for Mobile & Seamless Costs Navigation */}
+      <div className="inline-flex max-sm:grid max-sm:grid-cols-2 max-sm:w-full p-1 rounded-2xl bg-slate-200/75 border border-slate-200 gap-1">
+        <Link
+          to="/expenses"
+          className="px-4 py-2 rounded-xl bg-white text-rose-700 shadow-xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5"
+        >
+          <Wallet className="w-4 h-4" />
+          <span>Seller Purchases</span>
+        </Link>
+        <Link
+          to="/shop-expenses"
+          className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all"
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Shop Expenses</span>
+        </Link>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">

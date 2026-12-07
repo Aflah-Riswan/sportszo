@@ -1,0 +1,782 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Home,
+  Plus,
+  Receipt,
+  Search,
+  Trash2,
+  Users,
+  Wallet,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useDebounce } from '../hooks/useDebounce';
+import { expenseApi } from '../services/expense.service';
+import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
+import { formatDateOnly, formatINR } from '../utils/format';
+
+type ShopExpenseCat = 'ELECTRICITY' | 'RENT' | 'SALARY' | 'MAINTENANCE' | 'OTHER';
+
+const SHOP_EXPENSE_CATEGORIES: Array<{
+  value: ShopExpenseCat;
+  label: string;
+  placeholder: string;
+  paidToLabel: string;
+  paidToPlaceholder: string;
+  badgeClass: string;
+  icon: React.FC<{ className?: string }>;
+}> = [
+  {
+    value: 'ELECTRICITY',
+    label: 'Electricity',
+    placeholder: 'e.g. Monthly Electricity Bill',
+    paidToLabel: 'Consumer / Board (Optional)',
+    paidToPlaceholder: 'e.g. KSEB / Meter #12',
+    badgeClass: 'bg-amber-100 text-amber-900',
+    icon: Zap,
+  },
+  {
+    value: 'RENT',
+    label: 'Shop Rent',
+    placeholder: 'e.g. December Shop Rent',
+    paidToLabel: 'Landlord / Building Owner (Optional)',
+    paidToPlaceholder: 'e.g. Building Owner Name',
+    badgeClass: 'bg-sky-100 text-sky-900',
+    icon: Home,
+  },
+  {
+    value: 'SALARY',
+    label: 'Employee Salary',
+    placeholder: 'e.g. Monthly Staff Salary',
+    paidToLabel: 'Employee / Staff Name',
+    paidToPlaceholder: 'e.g. Rahul, Arun',
+    badgeClass: 'bg-emerald-100 text-emerald-900',
+    icon: Users,
+  },
+  {
+    value: 'MAINTENANCE',
+    label: 'Maintenance & Repairs',
+    placeholder: 'e.g. AC Service / Light Repair',
+    paidToLabel: 'Technician / Vendor (Optional)',
+    paidToPlaceholder: 'e.g. Service Center',
+    badgeClass: 'bg-indigo-100 text-indigo-900',
+    icon: Wrench,
+  },
+  {
+    value: 'OTHER',
+    label: 'Other Expense',
+    placeholder: 'e.g. Carry Bags, Tea, Internet Bill',
+    paidToLabel: 'Paid To (Optional)',
+    paidToPlaceholder: 'Person or shop name',
+    badgeClass: 'bg-slate-200 text-slate-800',
+    icon: Receipt,
+  },
+];
+
+export const ShopExpensesPage: React.FC = () => {
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [summary, setSummary] = useState<ExpenseSummary>({
+    totalAmount: 0,
+    cashAmount: 0,
+    upiAmount: 0,
+    bankAmount: 0,
+    expenseCount: 0,
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Filters
+  const [filterCat, setFilterCat] = useState<ShopExpenseCat | ''>('');
+  const [filterMode, setFilterMode] = useState<'CASH' | 'UPI' | ''>('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [hideAllDetails, setHideAllDetails] = useState(false);
+  const [cardDetailOverrides, setCardDetailOverrides] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
+
+  // Add Expense Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [category, setCategory] = useState<ShopExpenseCat>('ELECTRICITY');
+  const [title, setTitle] = useState('');
+  const [paidTo, setPaidTo] = useState('');
+  const [amount, setAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI'>('CASH');
+  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Mark Deleted Modal
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const loadExpenses = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await expenseApi.list({
+        category: filterCat || undefined,
+        categoryGroup: 'SHOP_EXPENSES',
+        paymentMethod: filterMode,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        includeDeleted,
+        search: debouncedSearch || undefined,
+        limit: 150,
+      });
+      setExpenses(res.expenses.items);
+      setSummary(res.summary);
+    } finally {
+      setLoading(false);
+    }
+  }, [filterCat, filterMode, startDate, endDate, includeDeleted, debouncedSearch]);
+
+  useEffect(() => {
+    loadExpenses();
+  }, [loadExpenses]);
+
+  const categoryTotals = useMemo(() => {
+    const map: Record<ShopExpenseCat, number> = {
+      ELECTRICITY: 0,
+      RENT: 0,
+      SALARY: 0,
+      MAINTENANCE: 0,
+      OTHER: 0,
+    };
+    expenses.forEach((e) => {
+      if (e.status === 'DELETED') return;
+      if (e.category in map) {
+        map[e.category as ShopExpenseCat] += e.paidAmount ?? e.amount;
+      }
+    });
+    return map;
+  }, [expenses]);
+
+  const selectedCatMeta =
+    SHOP_EXPENSE_CATEGORIES.find((c) => c.value === category) || SHOP_EXPENSE_CATEGORIES[0];
+
+  const openAddModal = (presetCat: ShopExpenseCat = 'ELECTRICITY') => {
+    setFormError(null);
+    setCategory(presetCat);
+    setTitle('');
+    setPaidTo('');
+    setAmount('');
+    setPaymentMethod('CASH');
+    setExpenseDate(new Date().toISOString().slice(0, 10));
+    setNotes('');
+    setShowAddModal(true);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const amt = Number(amount);
+    if (!title.trim() || !Number.isFinite(amt) || amt <= 0) {
+      setFormError('Please enter an expense title and amount greater than 0.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await expenseApi.create({
+        title: title.trim(),
+        category,
+        amount: amt,
+        paidAmount: amt,
+        paymentMethod,
+        expenseDate,
+        paidTo: paidTo.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+      setShowAddModal(false);
+      await loadExpenses();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save expense');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleConfirmSoftDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingExpense) return;
+    setActionError(null);
+    if (deleteReason.trim().length < 2) {
+      setActionError('Please enter a short reason for marking deleted');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await expenseApi.softDelete(deletingExpense._id, deleteReason.trim());
+      setDeletingExpense(null);
+      setDeleteReason('');
+      await loadExpenses();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to mark deleted');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const getCatMeta = (cat: ExpenseCategory) =>
+    SHOP_EXPENSE_CATEGORIES.find((c) => c.value === cat) || SHOP_EXPENSE_CATEGORIES[4];
+
+  const isDetailsVisible = (id: string) => {
+    if (cardDetailOverrides[id] !== undefined) return cardDetailOverrides[id];
+    return !hideAllDetails;
+  };
+
+  const toggleCardDetails = (id: string) => {
+    setCardDetailOverrides((prev) => ({ ...prev, [id]: !isDetailsVisible(id) }));
+  };
+
+  const toggleAllDetails = () => {
+    setHideAllDetails((prev) => !prev);
+    setCardDetailOverrides({});
+  };
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Quick Tab Switcher for Mobile & Seamless Costs Navigation */}
+      <div className="inline-flex max-sm:grid max-sm:grid-cols-2 max-sm:w-full p-1 rounded-2xl bg-slate-200/75 border border-slate-200 gap-1">
+        <Link
+          to="/expenses"
+          className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all"
+        >
+          <Wallet className="w-4 h-4" />
+          <span>Seller Purchases</span>
+        </Link>
+        <Link
+          to="/shop-expenses"
+          className="px-4 py-2 rounded-xl bg-white text-fuchsia-800 shadow-xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5"
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Shop Expenses</span>
+        </Link>
+      </div>
+
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
+            Shop Expenses (Rent, Power &amp; Staff)
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Track Electricity, Rent, Employee Salaries, Maintenance &amp; Other shop operating costs.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
+          <button
+            type="button"
+            onClick={toggleAllDetails}
+            className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs ${
+              hideAllDetails
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {hideAllDetails ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+            <span>{hideAllDetails ? 'Show Details' : 'Hide Details'}</span>
+          </button>
+
+          <button
+            onClick={() => openAddModal('ELECTRICITY')}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Add Shop Expense</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 max-sm:gap-2.5">
+        <div className="bg-gradient-to-br from-fuchsia-50 to-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-fuchsia-200/90 shadow-xs max-sm:col-span-2 min-w-0">
+          <div className="flex items-center justify-between gap-1 text-fuchsia-900">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Total Shop Expenses
+            </span>
+            <Building2 className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-2xl max-sm:text-xl font-extrabold text-fuchsia-950 mt-1.5 truncate">
+            {formatINR(summary.totalAmount)}
+          </p>
+          <p className="text-[11px] max-sm:text-[10px] text-fuchsia-800 mt-1">
+            {summary.expenseCount} bill(s) • Cash {formatINR(summary.cashAmount)} • QR{' '}
+            {formatINR(summary.upiAmount)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-amber-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-amber-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Electricity
+            </span>
+            <Zap className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
+            {formatINR(categoryTotals.ELECTRICITY)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-sky-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-sky-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Rent
+            </span>
+            <Home className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
+            {formatINR(categoryTotals.RENT)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Employee Salary
+            </span>
+            <Users className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
+            {formatINR(categoryTotals.SALARY)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-slate-700">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Maint. &amp; Other
+            </span>
+            <Wrench className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
+            {formatINR(categoryTotals.MAINTENANCE + categoryTotals.OTHER)}
+          </p>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 max-sm:grid-cols-2 max-sm:gap-2 items-center">
+        <div className="relative sm:col-span-2 max-sm:col-span-2">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title, staff name, or note..."
+            className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+
+        <select
+          value={filterCat}
+          onChange={(e) => setFilterCat(e.target.value as ShopExpenseCat | '')}
+          className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-medium w-full min-w-0"
+        >
+          <option value="">All Categories</option>
+          {SHOP_EXPENSE_CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={filterMode}
+          onChange={(e) => setFilterMode(e.target.value as 'CASH' | 'UPI' | '')}
+          className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-medium w-full min-w-0"
+        >
+          <option value="">All Modes</option>
+          <option value="CASH">Hand Cash</option>
+          <option value="UPI">QR Code</option>
+        </select>
+
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
+        />
+
+        <input
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
+        />
+
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer px-1 py-1 sm:col-span-2 lg:col-span-6">
+          <input
+            type="checkbox"
+            checked={includeDeleted}
+            onChange={(e) => setIncludeDeleted(e.target.checked)}
+            className="rounded border-slate-300 text-fuchsia-600"
+          />
+          <span>Show marked deleted</span>
+        </label>
+      </div>
+
+      {/* Expense List */}
+      <div className="space-y-3">
+        {loading ? (
+          <div className="h-32 rounded-3xl bg-slate-200 animate-pulse" />
+        ) : expenses.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-slate-600">
+              No shop expenses recorded for this filter yet.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {SHOP_EXPENSE_CATEGORIES.slice(0, 4).map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  onClick={() => openAddModal(value)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-fuchsia-50 hover:text-fuchsia-800 border border-slate-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>+ Log {label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          expenses.map((exp) => {
+            const isDeleted = exp.status === 'DELETED';
+            const meta = getCatMeta(exp.category);
+            const Icon = meta.icon;
+            const hasDetails = Boolean(exp.notes || exp.paidTo);
+            const showDetails = isDetailsVisible(exp._id);
+
+            return (
+              <div
+                key={exp._id}
+                className={`rounded-3xl max-sm:rounded-2xl border p-4 sm:p-5 max-sm:p-3.5 shadow-xs space-y-2.5 transition-all ${
+                  isDeleted ? 'bg-slate-100/80 border-slate-300 opacity-75' : 'bg-white border-slate-200/90'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-lg text-[11px] max-sm:text-[10px] font-bold inline-flex items-center gap-1 ${meta.badgeClass}`}
+                      >
+                        <Icon className="w-3 h-3" />
+                        {meta.label}
+                      </span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-lg text-[11px] max-sm:text-[10px] font-bold ${
+                          exp.paymentMethod === 'CASH'
+                            ? 'bg-teal-100 text-teal-800'
+                            : 'bg-violet-100 text-violet-800'
+                        }`}
+                      >
+                        {exp.paymentMethod === 'CASH' ? 'Hand Cash' : 'QR Code'}
+                      </span>
+                      {exp.paidTo && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 text-[11px] max-sm:text-[10px] font-bold">
+                          To: {exp.paidTo}
+                        </span>
+                      )}
+                      {isDeleted && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] max-sm:text-[10px] font-extrabold">
+                          MARKED DELETED
+                        </span>
+                      )}
+                    </div>
+
+                    <h3
+                      className={`font-extrabold text-base sm:text-lg leading-snug break-words ${
+                        isDeleted ? 'line-through text-slate-500' : 'text-slate-900'
+                      }`}
+                    >
+                      {exp.title}
+                    </h3>
+
+                    <p className="text-xs max-sm:text-[11px] text-slate-500">
+                      Date: {formatDateOnly(exp.expenseDate)} • By{' '}
+                      <strong className="text-slate-700">{exp.recordedByName}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 max-sm:pt-2 max-sm:border-t max-sm:border-slate-100">
+                    <p className="text-xl max-sm:text-lg font-extrabold text-fuchsia-800">
+                      {formatINR(exp.paidAmount ?? exp.amount)}
+                    </p>
+
+                    <div className="flex items-center gap-1.5">
+                      {hasDetails && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCardDetails(exp._id)}
+                          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1"
+                        >
+                          {showDetails ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span className="max-sm:hidden">Hide</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span className="max-sm:hidden">Details</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {!isDeleted && (
+                        <button
+                          onClick={() => {
+                            setDeletingExpense(exp);
+                            setDeleteReason('');
+                            setActionError(null);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Mark Deleted</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {isDeleted && exp.deleteReason && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                    <strong>Marked deleted by {exp.deletedByName}:</strong> {exp.deleteReason}
+                  </div>
+                )}
+
+                {showDetails && exp.notes && (
+                  <div className="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                    <strong>Notes:</strong> {exp.notes}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Add Shop Expense Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden my-auto border border-slate-200">
+            <div className="px-6 py-4 bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">Add Shop Expense</h3>
+                <p className="text-xs text-fuchsia-100">
+                  Log Electricity, Rent, Employee Salary, Maintenance, or other shop bills.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="p-1.5 rounded-xl text-fuchsia-100 hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="p-6 space-y-4">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                  {formError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-2">
+                  Expense Type *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SHOP_EXPENSE_CATEGORIES.map(({ value, label, icon: Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setCategory(value)}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all ${
+                        category === value
+                          ? 'border-fuchsia-600 bg-fuchsia-50 text-fuchsia-900 shadow-xs'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Expense Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={selectedCatMeta.placeholder}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {selectedCatMeta.paidToLabel}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={selectedCatMeta.paidToPlaceholder}
+                    value={paidTo}
+                    onChange={(e) => setPaidTo(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Amount (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    placeholder="0.00"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI')}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+                  >
+                    <option value="CASH">Hand Cash</option>
+                    <option value="UPI">QR Code</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={expenseDate}
+                    onChange={(e) => setExpenseDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Bill period, receipt ref, etc."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm"
+                >
+                  {saving ? 'Saving...' : 'Save Expense'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Mark Deleted Modal */}
+      {deletingExpense && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 bg-rose-600 text-white flex items-center justify-between">
+              <h3 className="font-bold text-base">Mark Expense as Deleted</h3>
+              <button
+                onClick={() => setDeletingExpense(null)}
+                className="p-1.5 rounded-xl text-rose-100 hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmSoftDelete} className="p-6 space-y-4">
+              {actionError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {actionError}
+                </div>
+              )}
+              <p className="text-xs text-slate-600">
+                Expense <strong>{deletingExpense.title}</strong> will be excluded from totals and
+                marked as <strong>DELETED</strong> (archived safely).
+              </p>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Reason for marking deleted *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Entered twice by mistake"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeletingExpense(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionBusy}
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                >
+                  {actionBusy ? 'Marking...' : 'Mark as Deleted'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

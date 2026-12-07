@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
+  Building2,
   LayoutDashboard,
   ReceiptIndianRupee,
   Package,
@@ -33,7 +34,7 @@ export const NAV_ITEMS = [
   },
   {
     to: '/expenses',
-    label: 'Purchases & Costs',
+    label: 'Seller Purchases',
     shortLabel: 'Costs',
     icon: Wallet,
     activeClass: 'bg-rose-50 text-rose-800 border-rose-200',
@@ -69,6 +70,24 @@ export const NAV_ITEMS = [
   },
 ];
 
+export const SIDEBAR_NAV_ITEMS = [
+  NAV_ITEMS[0],
+  NAV_ITEMS[1],
+  NAV_ITEMS[2],
+  {
+    to: '/shop-expenses',
+    label: 'Shop Expenses',
+    shortLabel: 'Shop',
+    icon: Building2,
+    activeClass: 'bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200',
+    iconActiveClass: 'bg-fuchsia-600 text-white',
+    iconIdleClass: 'bg-fuchsia-50 text-fuchsia-600',
+  },
+  NAV_ITEMS[3],
+  NAV_ITEMS[4],
+  NAV_ITEMS[5],
+];
+
 export const Sidebar: React.FC = () => {
   const { owner, settings, logout } = useAuth();
 
@@ -89,7 +108,7 @@ export const Sidebar: React.FC = () => {
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-        {NAV_ITEMS.map(
+        {SIDEBAR_NAV_ITEMS.map(
           ({ to, label, icon: Icon, activeClass, iconActiveClass, iconIdleClass }) => (
             <NavLink
               key={to}

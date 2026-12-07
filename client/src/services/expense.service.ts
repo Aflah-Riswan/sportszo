@@ -9,6 +9,7 @@ import { apiRequest } from './api.client';
 export const expenseApi = {
   list: (params: {
     category?: ExpenseCategory | '';
+    categoryGroup?: 'PURCHASES' | 'SHOP_EXPENSES';
     paymentMethod?: 'CASH' | 'UPI' | '';
     supplierName?: string;
     paymentStatus?: 'PAID' | 'PENDING' | 'PARTIAL' | 'UNPAID' | '';
@@ -20,6 +21,7 @@ export const expenseApi = {
   } = {}) => {
     const qs = new URLSearchParams();
     if (params.category) qs.set('category', params.category);
+    if (params.categoryGroup) qs.set('categoryGroup', params.categoryGroup);
     if (params.paymentMethod) qs.set('paymentMethod', params.paymentMethod);
     if (params.supplierName) qs.set('supplierName', params.supplierName);
     if (params.paymentStatus) qs.set('paymentStatus', params.paymentStatus);

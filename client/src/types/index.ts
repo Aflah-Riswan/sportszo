@@ -237,7 +237,13 @@ export interface DashboardMetrics {
   };
 }
 
-export type ExpenseCategory = 'STOCK_PURCHASE' | 'OTHER';
+export type ExpenseCategory =
+  | 'STOCK_PURCHASE'
+  | 'ELECTRICITY'
+  | 'RENT'
+  | 'SALARY'
+  | 'MAINTENANCE'
+  | 'OTHER';
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
 
 export interface PurchaseItem {
@@ -284,6 +290,7 @@ export interface Expense {
   paymentMethod: 'CASH' | 'UPI';
   expenseDate: string;
   supplierName?: string;
+  paidTo?: string;
   items?: PurchaseItem[];
   payments?: PurchasePayment[];
   returns?: SellerReturn[];
@@ -307,6 +314,8 @@ export interface ExpenseSummary {
   totalBilled?: number;
   totalRemaining?: number;
   totalReturned?: number;
+  stockPurchaseAmount?: number;
+  shopExpenseAmount?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;
