@@ -300,8 +300,8 @@ export const TransactionsPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative lg:col-span-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 max-sm:grid-cols-2 max-sm:gap-2">
+          <div className="relative sm:col-span-2 lg:col-span-2 max-sm:col-span-2">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -315,7 +315,7 @@ export const TransactionsPage: React.FC = () => {
           <select
             value={ownerFilter}
             onChange={(e) => setOwnerFilter(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white max-sm:col-span-2 w-full"
           >
             <option value="">All Owners</option>
             {owners.map((o) => (
@@ -329,14 +329,14 @@ export const TransactionsPage: React.FC = () => {
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
+            className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
           />
 
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
+            className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
           />
         </div>
 
@@ -449,35 +449,37 @@ export const TransactionsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-0 border-slate-100">
-                <div className="text-left lg:text-right mr-1">
+              <div className="flex flex-col sm:flex-row sm:items-center lg:justify-end gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-0 border-slate-100">
+                <div className="flex sm:flex-col items-center sm:items-end justify-between lg:text-right sm:mr-1">
                   <p className="text-lg font-extrabold text-slate-900">
                     {formatINR(bill.grandTotal)}
                   </p>
-                  {bill.status === 'COMPLETED' && (
-                    <p
-                      className={`text-xs font-bold ${
-                        (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                      }`}
-                    >
-                      Profit: {(bill.totalProfit ?? 0) >= 0 ? '+' : ''}
-                      {formatINR(bill.totalProfit ?? 0)}
-                    </p>
-                  )}
-                  {bill.billDiscount > 0 && (
-                    <p className="text-[11px] text-rose-600">
-                      Disc: -{formatINR(bill.billDiscount)}
-                    </p>
-                  )}
+                  <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0">
+                    {bill.status === 'COMPLETED' && (
+                      <p
+                        className={`text-xs font-bold ${
+                          (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                        }`}
+                      >
+                        Profit: {(bill.totalProfit ?? 0) >= 0 ? '+' : ''}
+                        {formatINR(bill.totalProfit ?? 0)}
+                      </p>
+                    )}
+                    {bill.billDiscount > 0 && (
+                      <p className="text-[11px] text-rose-600">
+                        Disc: -{formatINR(bill.billDiscount)}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div
-                  className="flex items-center gap-1.5"
+                  className="flex flex-wrap items-center gap-1.5 max-sm:w-full"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
                     onClick={() => setSelectedBill(bill)}
-                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1"
+                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
                     title="View Sale Details & Notes"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -487,7 +489,7 @@ export const TransactionsPage: React.FC = () => {
                   {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
                     <button
                       onClick={() => setSettlingBill(bill)}
-                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Mark Paid</span>
@@ -496,7 +498,7 @@ export const TransactionsPage: React.FC = () => {
 
                   <button
                     onClick={() => setPrintBill(bill)}
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 max-sm:flex-1"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Print</span>
@@ -508,7 +510,7 @@ export const TransactionsPage: React.FC = () => {
                         setVoidingBill(bill);
                         setVoidReason('');
                       }}
-                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600"
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 shrink-0"
                       title="Void Bill & Restore Stock"
                     >
                       <Ban className="w-4 h-4" />

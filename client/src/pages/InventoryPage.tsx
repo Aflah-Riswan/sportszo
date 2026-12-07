@@ -237,8 +237,8 @@ export const InventoryPage: React.FC = () => {
                 onClick={() => setViewingProduct(product)}
                 className={`${theme.cardBg} cursor-pointer rounded-3xl max-sm:rounded-2xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 max-sm:p-3.5 flex flex-col justify-between gap-3`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-lg ${theme.pillBg} ${theme.pillText}`}
@@ -262,7 +262,7 @@ export const InventoryPage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <h3 className="font-extrabold text-base text-slate-900 mt-1.5">
+                    <h3 className="font-extrabold text-base text-slate-900 mt-1.5 break-words">
                       {product.name}
                     </h3>
                     {product.brand && (
@@ -271,15 +271,16 @@ export const InventoryPage: React.FC = () => {
                   </div>
 
                   <div
-                    className="flex items-center gap-1.5 shrink-0"
+                    className="flex items-center justify-end gap-1.5 shrink-0 max-sm:w-full max-sm:pt-2 max-sm:border-t max-sm:border-slate-200/60"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       onClick={() => setViewingProduct(product)}
-                      className="p-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-indigo-700"
+                      className="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-indigo-700 text-xs font-bold flex items-center gap-1"
                       title="View Product & Seller Details"
                     >
                       <Eye className="w-4 h-4" />
+                      <span className="sm:hidden">Details</span>
                     </button>
                     <button
                       onClick={() => {
@@ -293,10 +294,10 @@ export const InventoryPage: React.FC = () => {
                     </button>
                     <button
                       onClick={() => setManagingProduct(product)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${theme.pillBg} ${theme.pillText}`}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 max-sm:flex-1 max-sm:justify-center ${theme.pillBg} ${theme.pillText}`}
                     >
                       <Layers className="w-4 h-4" />
-                      <span className="max-sm:hidden">Variants</span> ({product.variants.length})
+                      <span>Variants ({product.variants.length})</span>
                     </button>
                   </div>
                 </div>

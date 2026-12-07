@@ -4,7 +4,11 @@ import {
   Banknote,
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CreditCard,
+  Eye,
+  EyeOff,
   Plus,
   QrCode,
   RotateCcw,
@@ -54,6 +58,8 @@ export const ExpensesPage: React.FC = () => {
   const [filterSupplier, setFilterSupplier] = useState('');
   const [filterPayStatus, setFilterPayStatus] = useState<'PAID' | 'PENDING' | ''>('');
   const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [hideAllDetails, setHideAllDetails] = useState(false);
+  const [cardDetailOverrides, setCardDetailOverrides] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
 
@@ -327,79 +333,113 @@ export const ExpensesPage: React.FC = () => {
   const catLabel = (val: ExpenseCategory) =>
     EXPENSE_CATEGORIES.find((c) => c.value === val)?.label || val;
 
+  const isDetailsVisible = (id: string) => {
+    if (cardDetailOverrides[id] !== undefined) {
+      return cardDetailOverrides[id];
+    }
+    return !hideAllDetails;
+  };
+
+  const toggleCardDetails = (id: string) => {
+    setCardDetailOverrides((prev) => ({
+      ...prev,
+      [id]: !isDetailsVisible(id),
+    }));
+  };
+
+  const toggleAllDetails = () => {
+    setHideAllDetails((prev) => !prev);
+    setCardDetailOverrides({});
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
             Seller Purchases &amp; Expenditure
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Log itemized seller bills, pay in installments, return items, and track remaining balances.
           </p>
         </div>
 
-        <button
-          onClick={openAddPurchase}
-          className="px-4 py-2.5 max-sm:w-full max-sm:justify-center rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Seller Purchase</span>
-        </button>
+        <div className="flex items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
+          <button
+            type="button"
+            onClick={toggleAllDetails}
+            className={`px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs ${
+              hideAllDetails
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {hideAllDetails ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+            <span>{hideAllDetails ? 'Show Details' : 'Hide Details'}</span>
+          </button>
+
+          <button
+            onClick={openAddPurchase}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Add Purchase</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 max-sm:gap-2.5">
-        <div className="bg-gradient-to-br from-rose-50 to-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-rose-800">
-            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
-              Total Paid So Far
+        <div className="bg-gradient-to-br from-rose-50 to-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-rose-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Paid So Far
             </span>
-            <Wallet className="w-4 h-4" />
+            <Wallet className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl max-sm:text-xl font-extrabold text-rose-950 mt-1.5">
+          <p className="text-2xl max-sm:text-lg font-extrabold text-rose-950 mt-1.5 truncate">
             {formatINR(summary.totalAmount)}
           </p>
-          <p className="text-[11px] text-rose-700 mt-1">
-            {summary.expenseCount} active bill(s) • Billed {formatINR(summary.totalBilled ?? summary.totalAmount)}
+          <p className="text-[11px] max-sm:text-[10px] text-rose-700 mt-1 leading-snug">
+            {summary.expenseCount} bill(s) • Net {formatINR(summary.totalBilled ?? summary.totalAmount)}
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-amber-50 to-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-amber-200/90 shadow-xs">
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
-              Remaining to Sellers
+        <div className="bg-gradient-to-br from-amber-50 to-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-amber-200/90 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-amber-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Pending Due
             </span>
             <AlertCircle className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl max-sm:text-xl font-extrabold text-amber-950 mt-1.5">
+          <p className="text-2xl max-sm:text-lg font-extrabold text-amber-950 mt-1.5 truncate">
             {formatINR(summary.totalRemaining ?? 0)}
           </p>
-          <p className="text-[11px] text-amber-700 mt-1">
-            {summary.pendingCount ?? 0} pending installment(s)
+          <p className="text-[11px] max-sm:text-[10px] text-amber-700 mt-1 leading-snug">
+            {summary.pendingCount ?? 0} pending bill(s)
           </p>
         </div>
 
-        <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-teal-700">
-            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
-              Paid by Hand Cash
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-teal-700">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Hand Cash
             </span>
             <Banknote className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl max-sm:text-xl font-extrabold text-slate-900 mt-1.5">
+          <p className="text-2xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
             {formatINR(summary.cashAmount)}
           </p>
         </div>
 
-        <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-violet-700">
-            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
-              Paid by QR Code
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-violet-700">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              QR Code
             </span>
             <QrCode className="w-4 h-4 shrink-0" />
           </div>
-          <p className="text-2xl max-sm:text-xl font-extrabold text-slate-900 mt-1.5">
+          <p className="text-2xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
             {formatINR(summary.upiAmount)}
           </p>
         </div>
@@ -407,7 +447,7 @@ export const ExpensesPage: React.FC = () => {
 
       {/* Filters */}
       <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-3 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2">
-        <div className="relative flex-1 min-w-[200px] max-sm:col-span-2">
+        <div className="relative flex-1 min-w-[200px] max-sm:min-w-0 max-sm:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -421,7 +461,7 @@ export const ExpensesPage: React.FC = () => {
         <select
           value={filterSupplier}
           onChange={(e) => setFilterSupplier(e.target.value)}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium w-full sm:w-auto min-w-0"
         >
           <option value="">All Sellers ({suppliers.length})</option>
           {suppliers.map((s) => (
@@ -434,7 +474,7 @@ export const ExpensesPage: React.FC = () => {
         <select
           value={filterPayStatus}
           onChange={(e) => setFilterPayStatus(e.target.value as 'PAID' | 'PENDING' | '')}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium w-full sm:w-auto min-w-0"
         >
           <option value="">All Balances</option>
           <option value="PENDING">Remaining Pending</option>
@@ -444,7 +484,7 @@ export const ExpensesPage: React.FC = () => {
         <select
           value={filterCat}
           onChange={(e) => setFilterCat(e.target.value as ExpenseCategory | '')}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium w-full sm:w-auto min-w-0"
         >
           <option value="">All Types</option>
           {EXPENSE_CATEGORIES.map((c) => (
@@ -457,7 +497,7 @@ export const ExpensesPage: React.FC = () => {
         <select
           value={filterMode}
           onChange={(e) => setFilterMode(e.target.value as 'CASH' | 'UPI' | '')}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium"
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium w-full sm:w-auto min-w-0"
         >
           <option value="">All Modes</option>
           <option value="CASH">Hand Cash</option>
@@ -493,11 +533,18 @@ export const ExpensesPage: React.FC = () => {
                 ? exp.remainingAmount
                 : Math.max(0, netTotal - paidSoFar);
             const pctPaid = netTotal > 0 ? Math.min(100, Math.round((paidSoFar / netTotal) * 100)) : 100;
+            const hasDetails = Boolean(
+              (exp.items && exp.items.length > 0) ||
+                (exp.payments && exp.payments.length > 0) ||
+                (exp.returns && exp.returns.length > 0) ||
+                exp.notes
+            );
+            const showDetails = isDetailsVisible(exp._id);
 
             return (
               <div
                 key={exp._id}
-                className={`rounded-3xl border p-4 sm:p-5 shadow-xs space-y-3.5 transition-all ${
+                className={`rounded-3xl max-sm:rounded-2xl border p-4 sm:p-5 max-sm:p-3.5 shadow-xs space-y-3 transition-all ${
                   isDeleted
                     ? 'bg-slate-100/80 border-slate-300 opacity-75'
                     : remaining > 0
@@ -506,60 +553,61 @@ export const ExpensesPage: React.FC = () => {
                 }`}
               >
                 {/* Top header */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-800 text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-800 text-[11px] max-sm:text-[10px] font-bold">
                         {catLabel(exp.category)}
                       </span>
                       {exp.supplierName && (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold inline-flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] max-sm:text-[10px] font-bold inline-flex items-center gap-1">
                           <Building2 className="w-3 h-3" />
                           {exp.supplierName}
                         </span>
                       )}
                       {isDeleted ? (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] max-sm:text-[10px] font-extrabold">
                           MARKED DELETED
                         </span>
                       ) : remaining > 0 ? (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-extrabold">
-                          Pending Balance: {formatINR(remaining)}
+                        <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] max-sm:text-[10px] font-extrabold">
+                          Pending: {formatINR(remaining)}
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-teal-100 text-teal-800 text-[11px] font-bold inline-flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-teal-100 text-teal-800 text-[11px] max-sm:text-[10px] font-bold inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
                           Paid in Full
                         </span>
                       )}
                       {(exp.returnedAmount ?? 0) > 0 && (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-purple-100 text-purple-800 text-[11px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-purple-100 text-purple-800 text-[11px] max-sm:text-[10px] font-bold">
                           Returned: {formatINR(exp.returnedAmount ?? 0)}
                         </span>
                       )}
                     </div>
 
                     <h3
-                      className={`font-extrabold text-base sm:text-lg ${
+                      className={`font-extrabold text-base sm:text-lg leading-snug break-words ${
                         isDeleted ? 'line-through text-slate-500' : 'text-slate-900'
                       }`}
                     >
                       {exp.title}
                     </h3>
 
-                    <p className="text-xs text-slate-500">
-                      Date: {formatDateOnly(exp.expenseDate)} • Logged by{' '}
+                    <p className="text-xs max-sm:text-[11px] text-slate-500">
+                      Date: {formatDateOnly(exp.expenseDate)} • By{' '}
                       <strong className="text-slate-700">{exp.recordedByName}</strong>
+                      {exp.items && exp.items.length > 0 ? ` • ${exp.items.length} item(s)` : ''}
                     </p>
                   </div>
 
                   {/* Totals + Buttons */}
-                  <div className="flex flex-col items-end gap-2 ml-auto">
-                    <div className="text-right">
-                      <p className="text-[11px] font-bold uppercase text-slate-400">
-                        Paid {formatINR(paidSoFar)} / Net {formatINR(netTotal)}
+                  <div className="flex flex-col sm:items-end gap-2 sm:shrink-0">
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between max-sm:bg-slate-50 max-sm:px-3.5 max-sm:py-2 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200/80">
+                      <p className="text-[11px] max-sm:text-[10.5px] font-bold uppercase text-slate-500">
+                        Paid {formatINR(paidSoFar)} / {formatINR(netTotal)}
                       </p>
-                      <p className="text-xl font-extrabold text-slate-900">
+                      <p className="text-xl max-sm:text-lg font-extrabold text-slate-900">
                         {remaining > 0 ? (
                           <span className="text-amber-700">Due {formatINR(remaining)}</span>
                         ) : (
@@ -568,40 +616,59 @@ export const ExpensesPage: React.FC = () => {
                       </p>
                     </div>
 
-                    {!isDeleted && (
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        {remaining > 0 && (
-                          <button
-                            onClick={() => openPayModal(exp)}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
-                          >
-                            <CreditCard className="w-3.5 h-3.5" />
-                            <span>+ Add Payment</span>
-                          </button>
-                        )}
-                        {exp.items && exp.items.length > 0 && (
-                          <button
-                            onClick={() => openReturnModal(exp, 0)}
-                            className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-xs font-bold flex items-center gap-1.5"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Return Items</span>
-                          </button>
-                        )}
+                    <div className="flex flex-wrap items-center sm:justify-end gap-1.5 max-sm:grid max-sm:grid-cols-2">
+                      {hasDetails && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCardDetails(exp._id)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1"
+                        >
+                          {showDetails ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span>Hide Details</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span>Show Details</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      {!isDeleted && remaining > 0 && (
+                        <button
+                          onClick={() => openPayModal(exp)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>+ Add Payment</span>
+                        </button>
+                      )}
+                      {!isDeleted && exp.items && exp.items.length > 0 && (
+                        <button
+                          onClick={() => openReturnModal(exp, 0)}
+                          className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-xs font-bold flex items-center justify-center gap-1.5"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Return Items</span>
+                        </button>
+                      )}
+                      {!isDeleted && (
                         <button
                           onClick={() => {
                             setDeletingExpense(exp);
                             setDeleteReason('');
                             setActionError(null);
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1"
                           title="Mark as Deleted (records remain archived)"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Mark Deleted</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -625,8 +692,11 @@ export const ExpensesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Itemized List */}
-                {exp.items && exp.items.length > 0 && (
+                {/* Collapsible Details Section */}
+                {showDetails && (
+                  <>
+                    {/* Itemized List */}
+                    {exp.items && exp.items.length > 0 && (
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/70">
                     <table className="w-full text-xs">
                       <thead className="border-b border-slate-200 text-slate-600 bg-slate-100/70">
@@ -734,6 +804,8 @@ export const ExpensesPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                )}
+                  </>
                 )}
               </div>
             );

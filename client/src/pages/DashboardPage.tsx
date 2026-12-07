@@ -228,31 +228,31 @@ export const DashboardPage: React.FC = () => {
 
       {/* 4-Card Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 max-sm:grid-cols-2 max-sm:gap-2.5">
-        <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-sky-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-sky-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide">
+        <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-sky-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-sky-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
               Total Sales
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
               <IndianRupee className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
             </span>
           </div>
-          <p className="text-3xl max-sm:text-xl font-extrabold text-sky-900 mt-2 max-sm:mt-1.5">
+          <p className="text-3xl max-sm:text-lg font-extrabold text-sky-900 mt-2 max-sm:mt-1 truncate">
             {formatINR(metrics.periodSummary.grandTotal)}
           </p>
-          <p className="text-xs max-sm:text-[10.5px] text-slate-600 mt-1.5 max-sm:mt-1">
-            {metrics.periodSummary.billCount} bill(s) • Hand Cash{' '}
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            {metrics.periodSummary.billCount} bill(s) • Cash{' '}
             <span className="font-semibold text-teal-700">
               {formatINR(metrics.periodSummary.totalCash)}
             </span>{' '}
-            • QR Code{' '}
+            • QR{' '}
             <span className="font-semibold text-violet-700">
               {formatINR(metrics.periodSummary.totalUpi)}
             </span>
             {(metrics.periodSummary.totalCareOf ?? 0) > 0 && (
               <>
                 {' '}
-                • Care Of{' '}
+                • C/O{' '}
                 <span className="font-semibold text-amber-700">
                   {formatINR(metrics.periodSummary.totalCareOf)}
                 </span>
@@ -261,9 +261,9 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-emerald-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide">
+        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
               Total Profit
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
@@ -271,43 +271,43 @@ export const DashboardPage: React.FC = () => {
             </span>
           </div>
           <p
-            className={`text-3xl max-sm:text-xl font-extrabold mt-2 max-sm:mt-1.5 ${
+            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
               totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
             }`}
           >
             {formatINR(totalProfit)}
           </p>
-          <p className="text-xs max-sm:text-[10.5px] text-slate-600 mt-1.5 max-sm:mt-1">
-            Item Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
             <span className="font-semibold text-emerald-700">{profitMarginPct}% margin</span>
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between text-rose-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide">
+        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0">
+          <div className="flex items-center justify-between gap-1 text-rose-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
               Expenditure Paid
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
               <ArrowDownRight className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
             </span>
           </div>
-          <p className="text-3xl max-sm:text-xl font-extrabold text-rose-900 mt-2 max-sm:mt-1.5">
+          <p className="text-3xl max-sm:text-lg font-extrabold text-rose-900 mt-2 max-sm:mt-1 truncate">
             {formatINR(metrics.totalExpense.totalAmount)}
           </p>
-          <p className="text-xs max-sm:text-[10.5px] text-slate-600 mt-1.5 max-sm:mt-1">
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
             Cash {formatINR(metrics.totalExpense.cashAmount)} • QR {formatINR(metrics.totalExpense.upiAmount)}
           </p>
           {(metrics.totalExpense.totalRemaining ?? 0) > 0 && (
-            <p className="text-[11px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
-              Remaining to Sellers: {formatINR(metrics.totalExpense.totalRemaining ?? 0)}
+            <p className="text-[11px] max-sm:text-[10px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
+              Due: {formatINR(metrics.totalExpense.totalRemaining ?? 0)}
             </p>
           )}
         </div>
 
-        <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50/60 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-teal-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide">
+        <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50/60 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-teal-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
               Net Cash Balance
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
@@ -315,14 +315,14 @@ export const DashboardPage: React.FC = () => {
             </span>
           </div>
           <p
-            className={`text-3xl max-sm:text-xl font-extrabold mt-2 max-sm:mt-1.5 ${
+            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
               netBalance >= 0 ? 'text-teal-800' : 'text-rose-700'
             }`}
           >
             {formatINR(netBalance)}
           </p>
-          <p className="text-xs max-sm:text-[10.5px] text-slate-600 mt-1.5 max-sm:mt-1">
-            Sales minus Stock Expenditure
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Sales minus Stock Paid
           </p>
         </div>
       </div>
@@ -340,23 +340,23 @@ export const DashboardPage: React.FC = () => {
 
       {/* Seller Installments & Remaining Payables + Damaged Stock Alert */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-amber-200/90 shadow-sm p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+        <div className="lg:col-span-2 bg-white rounded-3xl max-sm:rounded-2xl border border-amber-200/90 shadow-sm p-5 sm:p-6 max-sm:p-4 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900">
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-slate-900 max-sm:text-sm leading-snug">
                   Seller Installments &amp; Remaining Balances
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs max-sm:text-[11px] text-slate-500">
                   Pending supplier amounts across purchases with quick payment updates
                 </p>
               </div>
             </div>
-            <Link to="/expenses" className="text-xs font-bold text-indigo-600 hover:underline">
-              All Purchases →
+            <Link to="/expenses" className="text-xs font-bold text-indigo-600 hover:underline shrink-0 pt-0.5">
+              All →
             </Link>
           </div>
 
@@ -371,16 +371,20 @@ export const DashboardPage: React.FC = () => {
                   {metrics.sellerPayables.map((sp) => (
                     <div
                       key={sp.supplierName}
-                      className="px-3 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs"
+                      className="px-3 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs max-sm:w-full max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2"
                     >
-                      <span className="font-extrabold text-slate-900">{sp.supplierName}</span>
-                      <span className="mx-1.5 text-slate-400">•</span>
-                      <span className="font-bold text-amber-800">
-                        Due {formatINR(sp.totalRemaining)}
+                      <span className="font-extrabold text-slate-900 truncate">
+                        {sp.supplierName}
                       </span>
-                      <span className="text-slate-500 ml-1">
-                        (Paid {formatINR(sp.totalPaid)} / {formatINR(sp.totalBilled)})
-                      </span>
+                      <span className="max-sm:hidden mx-1.5 text-slate-400">•</span>
+                      <div className="inline sm:inline text-right shrink-0">
+                        <span className="font-bold text-amber-800">
+                          Due {formatINR(sp.totalRemaining)}
+                        </span>
+                        <span className="text-slate-500 ml-1 max-sm:block max-sm:ml-0 max-sm:text-[10.5px]">
+                          (Paid {formatINR(sp.totalPaid)} / {formatINR(sp.totalBilled)})
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -396,11 +400,11 @@ export const DashboardPage: React.FC = () => {
                   return (
                     <div
                       key={exp._id}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-bold text-sm text-slate-900 truncate">{exp.title}</p>
+                          <p className="font-bold text-sm text-slate-900 break-words">{exp.title}</p>
                           {exp.supplierName && (
                             <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                               {exp.supplierName}
@@ -412,7 +416,7 @@ export const DashboardPage: React.FC = () => {
                           <strong className="text-emerald-700">{formatINR(paid)}</strong> of{' '}
                           <strong className="text-slate-800">{formatINR(netTotal)}</strong>
                         </p>
-                        <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden max-w-xs">
+                        <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden sm:max-w-xs">
                           <div
                             className="h-full bg-amber-500 rounded-full"
                             style={{ width: `${pct}%` }}
@@ -420,8 +424,8 @@ export const DashboardPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
+                      <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 max-sm:pt-2 max-sm:border-t max-sm:border-slate-200">
+                        <div className="sm:text-right">
                           <span className="block text-[10px] uppercase font-bold text-amber-700">
                             Remaining
                           </span>
@@ -431,7 +435,7 @@ export const DashboardPage: React.FC = () => {
                         </div>
                         <button
                           onClick={() => openQuickPay(exp)}
-                          className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs"
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
                           <span>Pay</span>
@@ -506,16 +510,16 @@ export const DashboardPage: React.FC = () => {
               {metrics.ownerWiseSales.map((row) => (
                 <div
                   key={row.ownerId}
-                  className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap justify-between items-center gap-2"
+                  className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2"
                 >
-                  <div>
-                    <p className="font-bold text-sm text-slate-900">{row.ownerName}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {row.billCount} bills • Hand Cash {formatINR(row.cashTotal)} • QR Code{' '}
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-900 truncate">{row.ownerName}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                      {row.billCount} bills • Cash {formatINR(row.cashTotal)} • QR{' '}
                       {formatINR(row.upiTotal)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="flex sm:block items-center justify-between sm:text-right shrink-0 max-sm:pt-1.5 max-sm:border-t max-sm:border-slate-200/70">
                     <span className="font-extrabold text-indigo-700 text-base block">
                       {formatINR(row.totalSales)}
                     </span>
@@ -549,15 +553,15 @@ export const DashboardPage: React.FC = () => {
               {metrics.lowStockItems.map((v) => (
                 <div
                   key={v._id}
-                  className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex justify-between items-center"
+                  className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex justify-between items-center gap-2"
                 >
-                  <div>
-                    <p className="font-bold text-sm text-slate-900">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-900 truncate">
                       {v.product?.name || 'Product'}
                     </p>
-                    <p className="text-xs text-slate-600">{v.variantLabel}</p>
+                    <p className="text-xs text-slate-600 truncate">{v.variantLabel}</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold">
+                  <span className="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold shrink-0">
                     {v.stockQty} left
                   </span>
                 </div>

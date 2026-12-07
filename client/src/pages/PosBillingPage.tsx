@@ -406,10 +406,10 @@ export const PosBillingPage: React.FC = () => {
                   </div>
 
                   <div
-                    className="flex items-center gap-2 shrink-0"
+                    className="flex items-center justify-between sm:justify-end gap-2 shrink-0 max-sm:w-full max-sm:pt-1.5 max-sm:border-t max-sm:border-slate-100"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="text-right mr-1">
+                    <div className="text-left sm:text-right mr-1">
                       <p className="font-extrabold text-sm text-slate-900">
                         {formatINR(bill.grandTotal)}
                       </p>
@@ -418,22 +418,24 @@ export const PosBillingPage: React.FC = () => {
                       </p>
                     </div>
 
-                    {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
-                      <button
-                        onClick={() => setSettlingBill(bill)}
-                        className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
-                      >
-                        Mark Paid
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
+                        <button
+                          onClick={() => setSettlingBill(bill)}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
+                        >
+                          Mark Paid
+                        </button>
+                      )}
 
-                    <button
-                      onClick={() => setPrintingBill(bill)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Print</span>
-                    </button>
+                      <button
+                        onClick={() => setPrintingBill(bill)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
