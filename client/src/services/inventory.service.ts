@@ -19,6 +19,15 @@ export const inventoryApi = {
       body: JSON.stringify({ name, description }),
     }),
 
+  updateCategory: (
+    id: string,
+    data: { name?: string; description?: string; displayOrder?: number; isActive?: boolean }
+  ) =>
+    apiRequest<Category>(`/categories/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
   getProducts: (
     params: { search?: string; categoryId?: string; supplierName?: string; page?: number; limit?: number } = {}
   ) => {

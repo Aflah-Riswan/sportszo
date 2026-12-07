@@ -41,6 +41,7 @@ export const InventoryPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [managingProduct, setManagingProduct] = useState<Product | null>(null);
@@ -128,11 +129,14 @@ export const InventoryPage: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setShowCategoryForm(true)}
+            onClick={() => {
+              setEditingCategory(null);
+              setShowCategoryForm(true);
+            }}
             className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
           >
             <FolderPlus className="w-4 h-4 text-amber-600" />
-            <span>Add Category</span>
+            <span>Categories</span>
           </button>
 
           <button
@@ -170,18 +174,34 @@ export const InventoryPage: React.FC = () => {
           />
         </div>
 
-        <select
-          value={selectedCategoryId}
-          onChange={(e) => setSelectedCategoryId(e.target.value)}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium max-sm:w-full"
-        >
-          <option value="">All Categories ({categories.length})</option>
-          {categories.map((c) => (
-            <option key={c._id} value={c._id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5 max-sm:w-full">
+          <select
+            value={selectedCategoryId}
+            onChange={(e) => setSelectedCategoryId(e.target.value)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium flex-1 min-w-0"
+          >
+            <option value="">All Categories ({categories.length})</option>
+            {categories.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {selectedCategoryId && (
+            <button
+              type="button"
+              onClick={() => {
+                const cat = categories.find((c) => c._id === selectedCategoryId) || null;
+                setEditingCategory(cat);
+                setShowCategoryForm(true);
+              }}
+              className="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 shrink-0"
+              title="Rename Selected Category"
+            >
+              <Edit3 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
         <select
           value={selectedSupplier}
@@ -344,10 +364,15 @@ export const InventoryPage: React.FC = () => {
       {/* Modals */}
       <CategoryFormModal
         isOpen={showCategoryForm}
-        onClose={() => setShowCategoryForm(false)}
-        onCreated={() => {
+        categories={categories}
+        initialEditCategory={editingCategory}
+        onClose={() => {
+          setShowCategoryForm(false);
+          setEditingCategory(null);
+        }}
+        onCreated={(msg) => {
           loadData();
-          setToast('New category created!');
+          setToast(msg || 'Category saved!');
         }}
       />
 
