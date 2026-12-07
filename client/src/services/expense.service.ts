@@ -1,4 +1,8 @@
-import { CreateExpenseDto } from '../dtos';
+import {
+  AddPurchasePaymentDto,
+  CreateExpenseDto,
+  ReturnPurchaseItemDto,
+} from '../dtos';
 import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
 import { apiRequest } from './api.client';
 
@@ -6,6 +10,9 @@ export const expenseApi = {
   list: (params: {
     category?: ExpenseCategory | '';
     paymentMethod?: 'CASH' | 'UPI' | '';
+    supplierName?: string;
+    paymentStatus?: 'PAID' | 'PENDING' | 'PARTIAL' | 'UNPAID' | '';
+    includeDeleted?: boolean;
     startDate?: string;
     endDate?: string;
     search?: string;
@@ -14,6 +21,9 @@ export const expenseApi = {
     const qs = new URLSearchParams();
     if (params.category) qs.set('category', params.category);
     if (params.paymentMethod) qs.set('paymentMethod', params.paymentMethod);
+    if (params.supplierName) qs.set('supplierName', params.supplierName);
+    if (params.paymentStatus) qs.set('paymentStatus', params.paymentStatus);
+    if (params.includeDeleted) qs.set('includeDeleted', 'true');
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
     if (params.search) qs.set('search', params.search);
@@ -34,8 +44,21 @@ export const expenseApi = {
       body: JSON.stringify(dto),
     }),
 
-  remove: (id: string) =>
-    apiRequest<void>(`/expenses/${id}`, {
-      method: 'DELETE',
+  addPayment: (id: string, dto: AddPurchasePaymentDto) =>
+    apiRequest<Expense>(`/expenses/${id}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  returnItem: (id: string, dto: ReturnPurchaseItemDto) =>
+    apiRequest<Expense>(`/expenses/${id}/returns`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  softDelete: (id: string, reason: string) =>
+    apiRequest<Expense>(`/expenses/${id}/delete`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
     }),
 };

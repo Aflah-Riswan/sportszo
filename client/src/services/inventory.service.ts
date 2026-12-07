@@ -2,6 +2,7 @@ import {
   AdjustStockDto,
   CreateProductDto,
   CreateVariantDto,
+  MarkDamagedDto,
   QuickRegisterBarcodeDto,
   UpdateVariantDto,
 } from '../dtos';
@@ -18,10 +19,13 @@ export const inventoryApi = {
       body: JSON.stringify({ name, description }),
     }),
 
-  getProducts: (params: { search?: string; categoryId?: string; page?: number; limit?: number } = {}) => {
+  getProducts: (
+    params: { search?: string; categoryId?: string; supplierName?: string; page?: number; limit?: number } = {}
+  ) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
     if (params.categoryId) qs.set('categoryId', params.categoryId);
+    if (params.supplierName) qs.set('supplierName', params.supplierName);
     if (params.page) qs.set('page', String(params.page));
     if (params.limit) qs.set('limit', String(params.limit));
     return apiRequest<{
@@ -29,6 +33,11 @@ export const inventoryApi = {
       meta: { total: number; page: number; limit: number; totalPages: number };
     }>(`/products?${qs.toString()}`);
   },
+
+  listSuppliers: () => apiRequest<string[]>('/products/suppliers'),
+
+  getProductDetails: (id: string) =>
+    apiRequest<{ product: Product; stockMovements: StockMovement[] }>(`/products/${id}/details`),
 
   createProduct: (dto: CreateProductDto) =>
     apiRequest<Product>('/products', {
@@ -72,6 +81,12 @@ export const inventoryApi = {
 
   adjustStock: (id: string, dto: AdjustStockDto) =>
     apiRequest<ProductVariant>(`/variants/${id}/adjust-stock`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  markDamaged: (id: string, dto: MarkDamagedDto) =>
+    apiRequest<ProductVariant>(`/variants/${id}/damaged`, {
       method: 'POST',
       body: JSON.stringify(dto),
     }),

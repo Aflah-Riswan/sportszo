@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExpenseService } from '../../services/expense.service';
+import { IExpense } from '../../types/domain.types';
 import {
   IExpenseRepository,
   IProductRepository,
@@ -8,44 +9,45 @@ import {
 } from '../../types/repository.types';
 
 describe('ExpenseService', () => {
-  it('records a product stock purchase and increases variant stock', async () => {
-    let currentStock = 10;
+  function createRepoMocks() {
+    const store = new Map<string, IExpense>();
+    let seq = 1;
 
     const expenseRepo = {
-      create: vi.fn(async (data) => ({
-        ...data,
-        _id: 'exp-1',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
+      create: vi.fn(async (data) => {
+        const doc = {
+          ...(data as IExpense),
+          _id: `exp-${seq++}`,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        store.set(doc._id, doc);
+        return doc;
+      }),
       findAllWithFilter: vi.fn(),
       getExpenseSummary: vi.fn(),
+      getSellerPayablesSummary: vi.fn(),
+      findPendingInstallments: vi.fn(),
+      findDistinctSuppliers: vi.fn(),
       getDailyExpenseTrend: vi.fn(),
-      findById: vi.fn(),
-      updateById: vi.fn(),
+      findById: vi.fn(async (id: string) => store.get(id) ?? null),
+      updateById: vi.fn(async (id: string, data: Partial<IExpense>) => {
+        const existing = store.get(id);
+        if (!existing) return null;
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        store.set(id, updated);
+        return updated;
+      }),
       deleteById: vi.fn(),
     } as unknown as IExpenseRepository;
 
     const variantRepo = {
-      findById: vi.fn(async () => ({
-        _id: 'var-1',
-        productId: 'prod-1',
-        variantLabel: 'L / Royal Blue',
-        stockQty: currentStock,
-      })),
-      adjustStockAtomic: vi.fn(async (_id: string, delta: number) => {
-        currentStock += delta;
-        return {
-          _id: 'var-1',
-          productId: 'prod-1',
-          variantLabel: 'L / Royal Blue',
-          stockQty: currentStock,
-        };
-      }),
+      findById: vi.fn(),
+      adjustStockAtomic: vi.fn(),
     } as unknown as IVariantRepository;
 
     const productRepo = {
-      findById: vi.fn(async () => ({ _id: 'prod-1', name: 'Jerseys' })),
+      findById: vi.fn(),
     } as unknown as IProductRepository;
 
     const stockMovementRepo = {
@@ -53,26 +55,95 @@ describe('ExpenseService', () => {
       findByVariantId: vi.fn(),
     } as unknown as IStockMovementRepository;
 
+    return { expenseRepo, variantRepo, productRepo, stockMovementRepo, store };
+  }
+
+  it('creates multi-item seller purchase with partial installment, accepts later payments, handles returns, and soft-deletes', async () => {
+    const { expenseRepo, variantRepo, productRepo, stockMovementRepo } = createRepoMocks();
     const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    // Scenario 1: King Sports socks + boots + jersey = 7000, paid 3000 initially
     const created = await service.createExpense(
       {
-        title: 'Jersey Stock Restock',
+        title: 'King Sports Restock',
         category: 'STOCK_PURCHASE',
-        amount: 4500,
-        paymentMethod: 'UPI',
-        supplierName: 'ABC Sportswear',
-        variantId: 'var-1',
-        quantityAdded: 25,
+        supplierName: 'King Sports',
+        paymentMethod: 'CASH',
+        paidAmount: 3000,
+        items: [
+          { itemName: 'Football Socks', quantity: 10, unitPrice: 100 },
+          { itemName: 'Football Boots', quantity: 2, unitPrice: 2000 },
+          { itemName: 'Match Jersey', quantity: 4, unitPrice: 500 },
+        ],
       },
       'owner-1',
-      'Owner 1'
+      'Mufeed'
     );
 
-    expect(created.title).toBe('Jersey Stock Restock');
-    expect(created.amount).toBe(4500);
-    expect(created.paymentMethod).toBe('UPI');
-    expect(created.quantityAdded).toBe(25);
-    expect(currentStock).toBe(35);
-    expect(stockMovementRepo.create).toHaveBeenCalledTimes(1);
+    expect(created.grossAmount).toBe(7000);
+    expect(created.totalAmount).toBe(7000);
+    expect(created.paidAmount).toBe(3000);
+    expect(created.remainingAmount).toBe(4000);
+    expect(created.payments).toHaveLength(1);
+
+    // Add second installment of 2000 via UPI
+    const afterPay2 = await service.addPayment(
+      created._id,
+      { amount: 2000, paymentMethod: 'UPI', note: '2nd installment' },
+      'owner-1',
+      'Mufeed'
+    );
+    expect(afterPay2.paidAmount).toBe(5000);
+    expect(afterPay2.remainingAmount).toBe(2000);
+    expect(afterPay2.cashPaidAmount).toBe(3000);
+    expect(afterPay2.upiPaidAmount).toBe(2000);
+
+    // Return 1 Match Jersey (500) to King Sports
+    const afterReturn = await service.returnPurchaseItem(
+      created._id,
+      { itemIndex: 2, quantity: 1, reason: 'Wrong size sent' },
+      'owner-1',
+      'Mufeed'
+    );
+    expect(afterReturn.returnedAmount).toBe(500);
+    expect(afterReturn.totalAmount).toBe(6500);
+    expect(afterReturn.remainingAmount).toBe(1500);
+    expect(afterReturn.returns).toHaveLength(1);
+
+    // Soft-delete marks as DELETED instead of removing row
+    const softDeleted = await service.softDeleteExpense(
+      created._id,
+      { reason: 'Entered twice by mistake' },
+      'owner-1',
+      'Mufeed'
+    );
+    expect(softDeleted.status).toBe('DELETED');
+    expect(softDeleted.deleteReason).toBe('Entered twice by mistake');
+  });
+
+  it('prevents paying more than remaining balance', async () => {
+    const { expenseRepo, variantRepo, productRepo, stockMovementRepo } = createRepoMocks();
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    const created = await service.createExpense(
+      {
+        title: 'Quick Purchase',
+        category: 'OTHER',
+        amount: 1000,
+        paidAmount: 600,
+        paymentMethod: 'UPI',
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    await expect(
+      service.addPayment(
+        created._id,
+        { amount: 500, paymentMethod: 'CASH' },
+        'owner-1',
+        'Mufeed'
+      )
+    ).rejects.toThrow(/exceeds remaining balance/i);
   });
 });

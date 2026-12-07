@@ -15,6 +15,7 @@ export interface CreateProductDto {
   name: string;
   categoryId: string;
   brand?: string;
+  supplierName?: string;
   description?: string;
   isCustomService: boolean;
   hasVariants: boolean;
@@ -36,6 +37,7 @@ export interface QuickRegisterBarcodeDto {
   productName?: string;
   categoryId?: string;
   brand?: string;
+  supplierName?: string;
   attributes: VariantAttributes;
   variantLabel?: string;
   costPrice: number;
@@ -71,6 +73,20 @@ export interface AdjustStockDto {
   type: 'IN' | 'OUT' | 'ADJUSTMENT';
   quantity: number;
   reason?: string;
+}
+
+export interface MarkDamagedDto {
+  quantity: number;
+  reason: string;
+}
+
+export interface RecordCustomerReturnDto {
+  itemIndex: number;
+  quantity: number;
+  condition: 'DAMAGED' | 'GOOD';
+  resolution: 'EXCHANGE' | 'REFUND';
+  refundAmount?: number;
+  reason: string;
 }
 
 export interface CreateBillDto {
@@ -109,15 +125,33 @@ export interface UpdateSettingsDto {
   receiptFooterNote?: string;
 }
 
+export interface PurchaseItemInputDto {
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
 export interface CreateExpenseDto {
   title: string;
   category: ExpenseCategory;
-  amount: number;
+  amount?: number;
+  paidAmount?: number;
+  items?: PurchaseItemInputDto[];
   paymentMethod: 'CASH' | 'UPI';
   expenseDate?: string;
   supplierName?: string;
-  productId?: string;
-  variantId?: string;
-  quantityAdded?: number;
   notes?: string;
+}
+
+export interface AddPurchasePaymentDto {
+  amount: number;
+  paymentMethod: 'CASH' | 'UPI';
+  paidAt?: string;
+  note?: string;
+}
+
+export interface ReturnPurchaseItemDto {
+  itemIndex: number;
+  quantity: number;
+  reason: string;
 }

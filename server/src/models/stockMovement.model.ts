@@ -16,7 +16,16 @@ const stockMovementSchema = new Schema<StockMovementDocument>(
     productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
     type: {
       type: String,
-      enum: ['IN', 'OUT', 'ADJUSTMENT', 'SALE', 'VOID_RETURN'],
+      enum: [
+        'IN',
+        'OUT',
+        'ADJUSTMENT',
+        'SALE',
+        'VOID_RETURN',
+        'DAMAGED',
+        'SELLER_RETURN',
+        'CUSTOMER_RETURN',
+      ],
       required: true,
     },
     quantityChange: { type: Number, required: true },

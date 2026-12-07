@@ -2,7 +2,15 @@ export type PaymentMethod = 'CASH' | 'UPI' | 'CARE_OF';
 
 export type BillStatus = 'COMPLETED' | 'VOIDED';
 
-export type StockMovementType = 'IN' | 'OUT' | 'ADJUSTMENT' | 'SALE' | 'VOID_RETURN';
+export type StockMovementType =
+  | 'IN'
+  | 'OUT'
+  | 'ADJUSTMENT'
+  | 'SALE'
+  | 'VOID_RETURN'
+  | 'DAMAGED'
+  | 'SELLER_RETURN'
+  | 'CUSTOMER_RETURN';
 
 export type PrintFormat = 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
 
@@ -33,6 +41,7 @@ export interface IProduct {
   name: string;
   categoryId: string;
   brand?: string;
+  supplierName?: string;
   description?: string;
   isCustomService: boolean;
   hasVariants: boolean;
@@ -60,6 +69,7 @@ export interface IProductVariant {
   costPrice: number;
   sellingPrice: number;
   stockQty: number;
+  damagedQty?: number;
   lowStockThreshold: number;
   isActive: boolean;
   createdBy: string;
@@ -81,8 +91,23 @@ export interface IBillItem {
   lineTotal: number;
   lineCost?: number;
   lineProfit?: number;
+  returnedQty?: number;
+  damagedReturnedQty?: number;
   isCustomItem: boolean;
   customNote?: string;
+}
+
+export interface ICustomerReturn {
+  itemIndex: number;
+  productName: string;
+  variantLabel: string;
+  quantity: number;
+  condition: 'DAMAGED' | 'GOOD';
+  resolution: 'EXCHANGE' | 'REFUND';
+  refundAmount: number;
+  reason: string;
+  returnedAt: Date;
+  recordedByName: string;
 }
 
 export interface IPaymentBreakdown {
@@ -90,6 +115,7 @@ export interface IPaymentBreakdown {
   upiAmount: number;
   bankAmount: number;
   careOfAmount: number;
+  upiId?: string;
   referenceId?: string;
 }
 
@@ -102,6 +128,8 @@ export interface IBill {
   grandTotal: number;
   totalCost?: number;
   totalProfit?: number;
+  refundTotal?: number;
+  customerReturns?: ICustomerReturn[];
   paymentMethod: PaymentMethod;
   paymentBreakdown: IPaymentBreakdown;
   careOfOwnerId?: string;
@@ -155,21 +183,66 @@ export interface IShopSettings {
 }
 
 export type ExpenseCategory = 'STOCK_PURCHASE' | 'OTHER';
+export type ExpenseStatus = 'ACTIVE' | 'DELETED';
+
+export interface IPurchaseItem {
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  returnedQty?: number;
+  returnedAmount?: number;
+}
+
+export interface IPurchasePayment {
+  amount: number;
+  paymentMethod: 'CASH' | 'UPI';
+  paidAt: Date;
+  recordedBy: string;
+  recordedByName: string;
+  note?: string;
+}
+
+export interface ISellerReturn {
+  itemIndex: number;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  returnAmount: number;
+  reason: string;
+  returnedAt: Date;
+  recordedByName: string;
+}
 
 export interface IExpense {
   _id: string;
   title: string;
   category: ExpenseCategory;
   amount: number;
+  grossAmount?: number;
+  totalAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  returnedAmount?: number;
+  cashPaidAmount?: number;
+  upiPaidAmount?: number;
   paymentMethod: 'CASH' | 'UPI';
   expenseDate: Date;
   supplierName?: string;
+  items?: IPurchaseItem[];
+  payments?: IPurchasePayment[];
+  returns?: ISellerReturn[];
   productId?: string;
   variantId?: string;
   productName?: string;
   variantLabel?: string;
   quantityAdded?: number;
   notes?: string;
+  status?: ExpenseStatus;
+  deletedAt?: Date;
+  deletedBy?: string;
+  deletedByName?: string;
+  deleteReason?: string;
   recordedBy: string;
   recordedByName: string;
   createdAt: Date;

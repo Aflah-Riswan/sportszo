@@ -69,6 +69,9 @@ export class AnalyticsService implements IAnalyticsService {
       lowStockItems,
       topProducts,
       ownerWiseSales,
+      pendingInstallments,
+      sellerPayables,
+      damagedVariants,
     ] = await Promise.all([
       this.billRepo.getPaymentSummary({ startDate: todayStart, endDate: todayEnd }),
       this.billRepo.getPaymentSummary({ startDate: yesterdayStart, endDate: yesterdayEnd }),
@@ -83,6 +86,9 @@ export class AnalyticsService implements IAnalyticsService {
       this.variantRepo.findLowStock(25),
       this.billRepo.getTopSellingProducts(startDate, endDate, 8),
       this.billRepo.getOwnerWiseSales(startDate, endDate),
+      this.expenseRepo.findPendingInstallments(20),
+      this.expenseRepo.getSellerPayablesSummary(false),
+      this.variantRepo.findDamagedVariants(25),
     ]);
 
     const salesMap = new Map(dailySales.map((d) => [d.date, d]));
@@ -113,6 +119,11 @@ export class AnalyticsService implements IAnalyticsService {
       });
     }
 
+    const totalDamagedUnits = damagedVariants.reduce(
+      (sum, v) => sum + (v.damagedQty ?? 0),
+      0
+    );
+
     return {
       todaySummary,
       yesterdaySummary,
@@ -127,6 +138,12 @@ export class AnalyticsService implements IAnalyticsService {
       lowStockItems,
       topProducts,
       ownerWiseSales,
+      pendingInstallments,
+      sellerPayables,
+      damagedSummary: {
+        totalDamagedUnits,
+        damagedVariants,
+      },
     };
   }
 }

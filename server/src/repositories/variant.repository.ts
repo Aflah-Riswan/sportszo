@@ -93,6 +93,18 @@ export class VariantRepository
     return this.attachProducts(docs.map((d) => this.toDomain(d)));
   }
 
+  async findDamagedVariants(limit = 50): Promise<IVariantWithProduct[]> {
+    const docs = await this.model
+      .find({
+        isActive: true,
+        damagedQty: { $gt: 0 },
+      })
+      .sort({ damagedQty: -1, updatedAt: -1 })
+      .limit(limit)
+      .lean();
+    return this.attachProducts(docs.map((d) => this.toDomain(d)));
+  }
+
   async adjustStockAtomic(id: string, quantityDelta: number): Promise<IProductVariant | null> {
     const filter: Record<string, unknown> = { _id: id };
     if (quantityDelta < 0) {
@@ -101,6 +113,19 @@ export class VariantRepository
 
     const updated = await this.model
       .findOneAndUpdate(filter, { $inc: { stockQty: quantityDelta } }, { new: true })
+      .lean();
+
+    return updated ? this.toDomain(updated) : null;
+  }
+
+  async markDamagedAtomic(id: string, quantity: number): Promise<IProductVariant | null> {
+    const safeQty = Math.abs(quantity);
+    const updated = await this.model
+      .findOneAndUpdate(
+        { _id: id, stockQty: { $gte: safeQty } },
+        { $inc: { stockQty: -safeQty, damagedQty: safeQty } },
+        { new: true }
+      )
       .lean();
 
     return updated ? this.toDomain(updated) : null;

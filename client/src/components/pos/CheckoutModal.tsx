@@ -35,6 +35,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [careOfName, setCareOfName] = useState('');
+  const [upiId, setUpiId] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -47,12 +48,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setError(null);
       setPaymentMethod('CASH');
       setCareOfName('');
+      setUpiId(settings?.upiId || '');
       setReferenceId('');
       setCustomerName('');
       setCustomerPhone('');
       setNotes('');
     }
-  }, [isOpen, grandTotal]);
+  }, [isOpen, grandTotal, settings?.upiId]);
 
   if (!isOpen) return null;
 
@@ -95,6 +97,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   upiAmount: grandTotal,
                   bankAmount: 0,
                   careOfAmount: 0,
+                  upiId: upiId.trim() || undefined,
                   referenceId: referenceId.trim() || undefined,
                 }
               : {
@@ -210,17 +213,31 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           )}
 
           {paymentMethod === 'UPI' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                QR / UTR Reference (Optional)
-              </label>
-              <input
-                type="text"
-                value={referenceId}
-                onChange={(e) => setReferenceId(e.target.value)}
-                placeholder="e.g. Last 4 digits of UPI Ref"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Received UPI ID
+                </label>
+                <input
+                  type="text"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  placeholder="e.g. shop@okaxis"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  QR / UTR Reference (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={referenceId}
+                  onChange={(e) => setReferenceId(e.target.value)}
+                  placeholder="e.g. Last 4 digits of UPI Ref"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
             </div>
           )}
 

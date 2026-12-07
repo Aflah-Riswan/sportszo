@@ -30,6 +30,12 @@ export const adjustStockSchema = z.object({
   reason: z.string().trim().max(240).optional(),
 });
 
+export const markDamagedSchema = z.object({
+  quantity: z.number().int().min(1, 'Damaged quantity must be at least 1'),
+  reason: z.string().trim().min(2, 'Reason is required').max(240),
+});
+
 export type CreateVariantDto = z.infer<typeof createVariantSchema>;
 export type UpdateVariantDto = z.infer<typeof updateVariantSchema>;
 export type AdjustStockDto = z.infer<typeof adjustStockSchema>;
+export type MarkDamagedDto = z.infer<typeof markDamagedSchema>;

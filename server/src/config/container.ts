@@ -37,9 +37,15 @@ export function createContainer() {
   // Services (injected with repository interfaces)
   const authService = new AuthService(ownerRepo);
   const categoryService = new CategoryService(categoryRepo);
-  const productService = new ProductService(productRepo, variantRepo, categoryRepo, stockMovementRepo);
+  const productService = new ProductService(
+    productRepo,
+    variantRepo,
+    categoryRepo,
+    stockMovementRepo,
+    expenseRepo
+  );
   const variantService = new VariantService(variantRepo, productRepo, stockMovementRepo);
-  const billService = new BillService(billRepo, variantRepo, stockMovementRepo);
+  const billService = new BillService(billRepo, variantRepo, stockMovementRepo, settingsRepo);
   const expenseService = new ExpenseService(
     expenseRepo,
     variantRepo,

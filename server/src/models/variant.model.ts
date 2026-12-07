@@ -20,6 +20,7 @@ const variantSchema = new Schema<VariantDocument>(
     costPrice: { type: Number, required: true, min: 0, default: 0 },
     sellingPrice: { type: Number, required: true, min: 0 },
     stockQty: { type: Number, required: true, min: 0, default: 0 },
+    damagedQty: { type: Number, required: true, min: 0, default: 0 },
     lowStockThreshold: { type: Number, required: true, min: 0, default: 5 },
     isActive: { type: Boolean, default: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'Owner', required: true },

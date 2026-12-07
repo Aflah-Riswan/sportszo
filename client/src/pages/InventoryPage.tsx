@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Barcode,
+  Building2,
   Camera,
   Edit3,
+  Eye,
   FolderPlus,
   Layers,
   Plus,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { CategoryFormModal } from '../components/inventory/CategoryFormModal';
+import { ProductDetailsModal } from '../components/inventory/ProductDetailsModal';
 import { ProductFormModal } from '../components/inventory/ProductFormModal';
 import { VariantManagerModal } from '../components/inventory/VariantManagerModal';
 import { BarcodeLookupModal } from '../components/scanner/BarcodeLookupModal';
@@ -28,8 +31,10 @@ export const InventoryPage: React.FC = () => {
   const { addVariantToCart } = useCart();
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [suppliers, setSuppliers] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
+  const [selectedSupplier, setSelectedSupplier] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 220);
   const [lowStockOnly, setLowStockOnly] = useState(false);
@@ -39,6 +44,7 @@ export const InventoryPage: React.FC = () => {
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [managingProduct, setManagingProduct] = useState<Product | null>(null);
+  const [viewingProduct, setViewingProduct] = useState<Product | null>(null);
 
   const [showScanner, setShowScanner] = useState(false);
   const [scannedVariant, setScannedVariant] = useState<ProductVariant | null>(null);
@@ -48,23 +54,29 @@ export const InventoryPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cats, prodRes] = await Promise.all([
+      const [cats, supplierList, prodRes] = await Promise.all([
         inventoryApi.getCategories(false),
+        inventoryApi.listSuppliers().catch(() => [] as string[]),
         inventoryApi.getProducts({
           categoryId: selectedCategoryId || undefined,
+          supplierName: selectedSupplier || undefined,
           search: debouncedSearch || undefined,
           limit: 200,
         }),
       ]);
       setCategories(cats);
+      setSuppliers(supplierList);
       setProducts(prodRes.items);
       setManagingProduct((prev) =>
+        prev ? prodRes.items.find((p) => p._id === prev._id) || prev : null
+      );
+      setViewingProduct((prev) =>
         prev ? prodRes.items.find((p) => p._id === prev._id) || prev : null
       );
     } finally {
       setLoading(false);
     }
-  }, [selectedCategoryId, debouncedSearch]);
+  }, [selectedCategoryId, selectedSupplier, debouncedSearch]);
 
   useEffect(() => {
     loadData();
@@ -171,9 +183,22 @@ export const InventoryPage: React.FC = () => {
           ))}
         </select>
 
+        <select
+          value={selectedSupplier}
+          onChange={(e) => setSelectedSupplier(e.target.value)}
+          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium max-sm:w-full"
+        >
+          <option value="">All Sellers ({suppliers.length})</option>
+          {suppliers.map((sup) => (
+            <option key={sup} value={sup}>
+              Seller: {sup}
+            </option>
+          ))}
+        </select>
+
         <button
           onClick={() => setLowStockOnly((v) => !v)}
-          className={`px-3.5 py-2.5 rounded-xl border text-sm max-sm:text-xs font-bold flex items-center justify-center gap-1.5 max-sm:w-full ${
+          className={`px-3.5 py-2.5 rounded-xl border text-sm max-sm:text-xs font-bold flex items-center justify-center gap-1.5 max-sm:w-full max-sm:col-span-2 ${
             lowStockOnly
               ? 'bg-amber-50 border-amber-400 text-amber-800'
               : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -200,6 +225,7 @@ export const InventoryPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {visibleProducts.map((product, idx) => {
             const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);
+            const totalDamaged = product.variants.reduce((s, v) => s + (v.damagedQty ?? 0), 0);
             const hasLow =
               !product.isCustomService &&
               product.variants.some((v) => v.stockQty <= v.lowStockThreshold);
@@ -208,19 +234,31 @@ export const InventoryPage: React.FC = () => {
             return (
               <div
                 key={product._id}
-                className={`${theme.cardBg} rounded-3xl max-sm:rounded-2xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 max-sm:p-3.5 flex flex-col justify-between gap-3`}
+                onClick={() => setViewingProduct(product)}
+                className={`${theme.cardBg} cursor-pointer rounded-3xl max-sm:rounded-2xl border ${theme.cardBorder} shadow-xs hover:shadow-md transition-all p-4 sm:p-5 max-sm:p-3.5 flex flex-col justify-between gap-3`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-lg ${theme.pillBg} ${theme.pillText}`}
                       >
                         {product.categoryName}
                       </span>
+                      {product.supplierName && (
+                        <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1">
+                          <Building2 className="w-3 h-3" />
+                          {product.supplierName}
+                        </span>
+                      )}
                       {hasLow && (
                         <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">
                           Low Stock
+                        </span>
+                      )}
+                      {totalDamaged > 0 && (
+                        <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-lg">
+                          Damaged: {totalDamaged}
                         </span>
                       )}
                     </div>
@@ -232,7 +270,17 @@ export const InventoryPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div
+                    className="flex items-center gap-1.5 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      onClick={() => setViewingProduct(product)}
+                      className="p-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-indigo-700"
+                      title="View Product & Seller Details"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => {
                         setEditingProduct(product);
@@ -245,10 +293,10 @@ export const InventoryPage: React.FC = () => {
                     </button>
                     <button
                       onClick={() => setManagingProduct(product)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${theme.pillBg} ${theme.pillText}`}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${theme.pillBg} ${theme.pillText}`}
                     >
                       <Layers className="w-4 h-4" />
-                      <span>Variants ({product.variants.length})</span>
+                      <span className="max-sm:hidden">Variants</span> ({product.variants.length})
                     </button>
                   </div>
                 </div>
@@ -318,6 +366,16 @@ export const InventoryPage: React.FC = () => {
         product={managingProduct}
         onClose={() => setManagingProduct(null)}
         onUpdated={loadData}
+      />
+
+      <ProductDetailsModal
+        product={viewingProduct}
+        onClose={() => setViewingProduct(null)}
+        onEdit={(p) => {
+          setEditingProduct(p);
+          setShowProductForm(true);
+        }}
+        onManageVariants={(p) => setManagingProduct(p)}
       />
 
       <CameraScannerModal

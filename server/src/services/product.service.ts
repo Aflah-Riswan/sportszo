@@ -3,9 +3,10 @@ import {
   QuickRegisterBarcodeDto,
   UpdateProductDto,
 } from '../dtos/product.dto';
-import { IProduct, IProductVariant } from '../types/domain.types';
+import { IProduct, IProductVariant, IStockMovement } from '../types/domain.types';
 import {
   ICategoryRepository,
+  IExpenseRepository,
   IProductRepository,
   IProductWithVariants,
   IStockMovementRepository,
@@ -22,7 +23,8 @@ export class ProductService implements IProductService {
     private readonly productRepo: IProductRepository,
     private readonly variantRepo: IVariantRepository,
     private readonly categoryRepo: ICategoryRepository,
-    private readonly stockMovementRepo: IStockMovementRepository
+    private readonly stockMovementRepo: IStockMovementRepository,
+    private readonly expenseRepo?: IExpenseRepository
   ) {}
 
   async listProducts(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>> {
@@ -35,6 +37,27 @@ export class ProductService implements IProductService {
       throw new NotFoundError('Product not found');
     }
     return product;
+  }
+
+  async getProductDetails(id: string): Promise<{
+    product: IProductWithVariants;
+    stockMovements: IStockMovement[];
+  }> {
+    const [product, stockMovements] = await Promise.all([
+      this.getProductById(id),
+      this.stockMovementRepo.findByProductId(id, 40),
+    ]);
+    return { product, stockMovements };
+  }
+
+  async listSuppliers(): Promise<string[]> {
+    const [productSuppliers, expenseSuppliers] = await Promise.all([
+      this.productRepo.findDistinctSuppliers(),
+      this.expenseRepo ? this.expenseRepo.findDistinctSuppliers() : Promise.resolve([]),
+    ]);
+    return Array.from(new Set([...productSuppliers, ...expenseSuppliers])).sort((a, b) =>
+      a.localeCompare(b)
+    );
   }
 
   async createProduct(dto: CreateProductDto, ownerId: string): Promise<IProductWithVariants> {
@@ -56,6 +79,7 @@ export class ProductService implements IProductService {
       name: dto.name,
       categoryId: dto.categoryId,
       brand: dto.brand,
+      supplierName: dto.supplierName?.trim() || undefined,
       description: dto.description,
       isCustomService: dto.isCustomService,
       hasVariants: dto.hasVariants,
@@ -128,6 +152,7 @@ export class ProductService implements IProductService {
           name: dto.productName,
           categoryId: dto.categoryId,
           brand: dto.brand,
+          supplierName: dto.supplierName?.trim() || undefined,
           isCustomService: false,
           hasVariants: true,
           isActive: true,

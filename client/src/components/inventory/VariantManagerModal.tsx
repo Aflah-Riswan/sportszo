@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpDown, Edit3, History, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpDown, Edit3, History, Plus, X } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory.service';
 import { Product, ProductVariant, StockMovement } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/format';
@@ -40,6 +40,10 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   const [adjustType, setAdjustType] = useState<'IN' | 'OUT'>('IN');
   const [adjustQty, setAdjustQty] = useState('1');
   const [adjustReason, setAdjustReason] = useState('');
+
+  const [damagingVariant, setDamagingVariant] = useState<ProductVariant | null>(null);
+  const [damageQty, setDamageQty] = useState('1');
+  const [damageReason, setDamageReason] = useState('');
 
   const [historyVariant, setHistoryVariant] = useState<ProductVariant | null>(null);
   const [historyItems, setHistoryItems] = useState<StockMovement[]>([]);
@@ -139,6 +143,27 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
       onUpdated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to adjust stock');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMarkDamaged = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!damagingVariant) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await inventoryApi.markDamaged(damagingVariant._id, {
+        quantity: Math.max(1, parseInt(damageQty, 10) || 1),
+        reason: damageReason.trim() || 'Damaged stock',
+      });
+      setDamagingVariant(null);
+      setDamageQty('1');
+      setDamageReason('');
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to mark damaged');
     } finally {
       setBusy(false);
     }
@@ -508,6 +533,63 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
             </form>
           )}
 
+          {damagingVariant && (
+            <form
+              onSubmit={handleMarkDamaged}
+              className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold text-rose-900">
+                  Mark Damaged Stock: {damagingVariant.variantLabel} (Available:{' '}
+                  {damagingVariant.stockQty})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDamagingVariant(null)}
+                  className="text-xs font-semibold text-slate-600"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Damaged Qty *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={damagingVariant.stockQty || 1}
+                    required
+                    value={damageQty}
+                    onChange={(e) => setDamageQty(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Damage Reason *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Torn stitch, sole defect, customer damage"
+                    value={damageReason}
+                    onChange={(e) => setDamageReason(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Confirm Damaged Units
+              </button>
+            </form>
+          )}
+
           <div className="space-y-2.5">
             {product.variants.map((v) => (
               <div
@@ -532,6 +614,11 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                       }`}
                     >
                       Stock: {v.stockQty}
+                      {(v.damagedQty ?? 0) > 0 && (
+                        <span className="ml-1.5 text-rose-600 font-bold">
+                          • Damaged: {v.damagedQty}
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -550,6 +637,21 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                     <ArrowUpDown className="w-3.5 h-3.5" />
                     <span>Stock</span>
                   </button>
+
+                  {!product.isCustomService && v.stockQty > 0 && (
+                    <button
+                      onClick={() => {
+                        setDamagingVariant(v);
+                        setDamageQty('1');
+                        setDamageReason('');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1"
+                      title="Mark Damaged"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Damaged</span>
+                    </button>
+                  )}
 
                   <button
                     onClick={() => loadHistory(v)}

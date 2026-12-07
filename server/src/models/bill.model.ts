@@ -24,8 +24,26 @@ const billItemSchema = new Schema<IBillItem>(
     lineTotal: { type: Number, required: true, min: 0 },
     lineCost: { type: Number, min: 0, default: 0 },
     lineProfit: { type: Number, default: 0 },
+    returnedQty: { type: Number, min: 0, default: 0 },
+    damagedReturnedQty: { type: Number, min: 0, default: 0 },
     isCustomItem: { type: Boolean, default: false },
     customNote: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const customerReturnSchema = new Schema(
+  {
+    itemIndex: { type: Number, required: true, min: 0 },
+    productName: { type: String, required: true, trim: true },
+    variantLabel: { type: String, required: true, trim: true },
+    quantity: { type: Number, required: true, min: 1 },
+    condition: { type: String, enum: ['DAMAGED', 'GOOD'], required: true },
+    resolution: { type: String, enum: ['EXCHANGE', 'REFUND'], required: true },
+    refundAmount: { type: Number, required: true, min: 0, default: 0 },
+    reason: { type: String, required: true, trim: true },
+    returnedAt: { type: Date, required: true, default: Date.now },
+    recordedByName: { type: String, required: true, trim: true },
   },
   { _id: false }
 );
@@ -36,6 +54,7 @@ const paymentBreakdownSchema = new Schema<IPaymentBreakdown>(
     upiAmount: { type: Number, required: true, min: 0, default: 0 },
     bankAmount: { type: Number, required: true, min: 0, default: 0 },
     careOfAmount: { type: Number, required: true, min: 0, default: 0 },
+    upiId: { type: String, trim: true },
     referenceId: { type: String, trim: true },
   },
   { _id: false }
@@ -50,6 +69,8 @@ const billSchema = new Schema<BillDocument>(
     grandTotal: { type: Number, required: true, min: 0 },
     totalCost: { type: Number, min: 0, default: 0 },
     totalProfit: { type: Number, default: 0 },
+    refundTotal: { type: Number, min: 0, default: 0 },
+    customerReturns: { type: [customerReturnSchema], default: [] },
     paymentMethod: {
       type: String,
       enum: ['CASH', 'UPI', 'CARE_OF', 'BANK', 'SPLIT'],

@@ -31,4 +31,20 @@ export class StockMovementRepository implements IStockMovementRepository {
       referenceBillId: d.referenceBillId ? String(d.referenceBillId) : undefined,
     }));
   }
+
+  async findByProductId(productId: string, limit = 50): Promise<IStockMovement[]> {
+    const docs = await StockMovementModel.find({ productId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    return docs.map((d) => ({
+      ...d,
+      _id: String(d._id),
+      variantId: String(d.variantId),
+      productId: String(d.productId),
+      performedBy: String(d.performedBy),
+      referenceBillId: d.referenceBillId ? String(d.referenceBillId) : undefined,
+    }));
+  }
 }

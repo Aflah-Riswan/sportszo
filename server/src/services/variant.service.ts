@@ -1,4 +1,9 @@
-import { AdjustStockDto, CreateVariantDto, UpdateVariantDto } from '../dtos/variant.dto';
+import {
+  AdjustStockDto,
+  CreateVariantDto,
+  MarkDamagedDto,
+  UpdateVariantDto,
+} from '../dtos/variant.dto';
 import { IProductVariant, IStockMovement } from '../types/domain.types';
 import {
   IProductRepository,
@@ -147,6 +152,37 @@ export class VariantService implements IVariantService {
       previousStock: existing.stockQty,
       newStock: updated.stockQty,
       reason: dto.reason || `Manual stock ${dto.type.toLowerCase()}`,
+      performedBy: ownerId,
+      performedByName: ownerName,
+    });
+
+    return updated;
+  }
+
+  async markDamaged(
+    id: string,
+    dto: MarkDamagedDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IProductVariant> {
+    const existing = await this.variantRepo.findById(id);
+    if (!existing) throw new NotFoundError('Variant not found');
+
+    const updated = await this.variantRepo.markDamagedAtomic(id, dto.quantity);
+    if (!updated) {
+      throw new BadRequestError(
+        `Insufficient stock for ${existing.variantLabel}. Available: ${existing.stockQty}`
+      );
+    }
+
+    await this.stockMovementRepo.create({
+      variantId: existing._id,
+      productId: existing.productId,
+      type: 'DAMAGED',
+      quantityChange: -dto.quantity,
+      previousStock: existing.stockQty,
+      newStock: updated.stockQty,
+      reason: `Marked damaged: ${dto.reason}`,
       performedBy: ownerId,
       performedByName: ownerName,
     });

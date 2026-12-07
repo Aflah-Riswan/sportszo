@@ -1,4 +1,4 @@
-import { CreateBillDto } from '../dtos';
+import { CreateBillDto, RecordCustomerReturnDto } from '../dtos';
 import { Bill, PaymentChannelSummary, PaymentMethod } from '../types';
 import { apiRequest } from './api.client';
 
@@ -40,10 +40,21 @@ export const billApi = {
 
   getBill: (id: string) => apiRequest<Bill>(`/bills/${id}`),
 
-  settleCareOf: (id: string, settledMethod: 'CASH' | 'UPI', referenceId?: string) =>
+  settleCareOf: (
+    id: string,
+    settledMethod: 'CASH' | 'UPI',
+    referenceId?: string,
+    upiId?: string
+  ) =>
     apiRequest<Bill>(`/bills/${id}/settle`, {
       method: 'POST',
-      body: JSON.stringify({ settledMethod, referenceId }),
+      body: JSON.stringify({ settledMethod, referenceId, upiId }),
+    }),
+
+  recordCustomerReturn: (id: string, dto: RecordCustomerReturnDto) =>
+    apiRequest<Bill>(`/bills/${id}/customer-return`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
     }),
 
   voidBill: (id: string, reason: string) =>

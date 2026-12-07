@@ -15,6 +15,7 @@ export class ProductController {
     const result = await this.productService.listProducts({
       search: req.query.search ? String(req.query.search) : undefined,
       categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
+      supplierName: req.query.supplierName ? String(req.query.supplierName) : undefined,
       activeOnly: req.query.activeOnly === 'false' ? false : true,
       page: req.query.page ? Number(req.query.page) : 1,
       limit: req.query.limit ? Number(req.query.limit) : 100,
@@ -22,9 +23,19 @@ export class ProductController {
     res.status(200).json({ success: true, data: result });
   });
 
+  listSuppliers = asyncHandler<AuthenticatedRequest>(async (_req, res: Response) => {
+    const suppliers = await this.productService.listSuppliers();
+    res.status(200).json({ success: true, data: suppliers });
+  });
+
   getById = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const product = await this.productService.getProductById(String(req.params.id));
     res.status(200).json({ success: true, data: product });
+  });
+
+  getDetails = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const details = await this.productService.getProductDetails(String(req.params.id));
+    res.status(200).json({ success: true, data: details });
   });
 
   create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {

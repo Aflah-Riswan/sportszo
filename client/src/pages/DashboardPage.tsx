@@ -2,17 +2,22 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
+  Building2,
   Calendar,
+  CreditCard,
   IndianRupee,
+  PackageX,
   TrendingUp,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SalesExpenseChart } from '../components/dashboard/SalesExpenseChart';
 import { analyticsApi } from '../services/analytics.service';
-import { DashboardMetrics } from '../types';
-import { formatINR } from '../utils/format';
+import { expenseApi } from '../services/expense.service';
+import { DashboardMetrics, Expense } from '../types';
+import { formatDateOnly, formatINR } from '../utils/format';
 
 type PeriodPreset = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 
@@ -62,6 +67,13 @@ export const DashboardPage: React.FC = () => {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [payingInstallment, setPayingInstallment] = useState<Expense | null>(null);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMode, setPayMode] = useState<'CASH' | 'UPI'>('CASH');
+  const [payNote, setPayNote] = useState('');
+  const [payBusy, setPayBusy] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+
   const loadMetrics = useCallback(async (s?: string, e?: string) => {
     setLoading(true);
     try {
@@ -81,6 +93,43 @@ export const DashboardPage: React.FC = () => {
     const range = getPresetDates(next);
     setStartDate(range.startDate || '');
     setEndDate(range.endDate || '');
+  };
+
+  const openQuickPay = (exp: Expense) => {
+    const rem =
+      exp.remainingAmount !== undefined
+        ? exp.remainingAmount
+        : Math.max(0, (exp.totalAmount ?? exp.amount) - (exp.paidAmount ?? exp.amount));
+    setPayingInstallment(exp);
+    setPayAmount(String(rem));
+    setPayMode('CASH');
+    setPayNote('');
+    setPayError(null);
+  };
+
+  const handleQuickPaySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingInstallment) return;
+    setPayError(null);
+    const amt = Number(payAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayError('Please enter a valid payment amount');
+      return;
+    }
+    setPayBusy(true);
+    try {
+      await expenseApi.addPayment(payingInstallment._id, {
+        amount: amt,
+        paymentMethod: payMode,
+        note: payNote.trim() || undefined,
+      });
+      setPayingInstallment(null);
+      await loadMetrics(startDate, endDate);
+    } catch (err) {
+      setPayError(err instanceof Error ? err.message : 'Payment failed');
+    } finally {
+      setPayBusy(false);
+    }
   };
 
   if (loading && !metrics) {
@@ -234,10 +283,10 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs">
+        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between text-rose-800">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide">
-              Total Expenditure
+              Expenditure Paid
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
               <ArrowDownRight className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
@@ -247,10 +296,13 @@ export const DashboardPage: React.FC = () => {
             {formatINR(metrics.totalExpense.totalAmount)}
           </p>
           <p className="text-xs max-sm:text-[10.5px] text-slate-600 mt-1.5 max-sm:mt-1">
-            {metrics.totalExpense.expenseCount} purchase(s) • Hand Cash{' '}
-            {formatINR(metrics.totalExpense.cashAmount)} • QR Code{' '}
-            {formatINR(metrics.totalExpense.upiAmount)}
+            Cash {formatINR(metrics.totalExpense.cashAmount)} • QR {formatINR(metrics.totalExpense.upiAmount)}
           </p>
+          {(metrics.totalExpense.totalRemaining ?? 0) > 0 && (
+            <p className="text-[11px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
+              Remaining to Sellers: {formatINR(metrics.totalExpense.totalRemaining ?? 0)}
+            </p>
+          )}
         </div>
 
         <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50/60 p-5 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs">
@@ -285,6 +337,160 @@ export const DashboardPage: React.FC = () => {
             : 'Daily sales vs expenditure for the selected filter'
         }
       />
+
+      {/* Seller Installments & Remaining Payables + Damaged Stock Alert */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 bg-white rounded-3xl border border-amber-200/90 shadow-sm p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900">
+                  Seller Installments &amp; Remaining Balances
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Pending supplier amounts across purchases with quick payment updates
+                </p>
+              </div>
+            </div>
+            <Link to="/expenses" className="text-xs font-bold text-indigo-600 hover:underline">
+              All Purchases →
+            </Link>
+          </div>
+
+          {!metrics.pendingInstallments || metrics.pendingInstallments.length === 0 ? (
+            <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs sm:text-sm text-emerald-800 font-semibold">
+              All seller balances are cleared! Zero pending installments.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {metrics.sellerPayables && metrics.sellerPayables.length > 0 && (
+                <div className="flex flex-wrap gap-2 pb-1">
+                  {metrics.sellerPayables.map((sp) => (
+                    <div
+                      key={sp.supplierName}
+                      className="px-3 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs"
+                    >
+                      <span className="font-extrabold text-slate-900">{sp.supplierName}</span>
+                      <span className="mx-1.5 text-slate-400">•</span>
+                      <span className="font-bold text-amber-800">
+                        Due {formatINR(sp.totalRemaining)}
+                      </span>
+                      <span className="text-slate-500 ml-1">
+                        (Paid {formatINR(sp.totalPaid)} / {formatINR(sp.totalBilled)})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {metrics.pendingInstallments.map((exp) => {
+                  const netTotal = exp.totalAmount ?? exp.amount;
+                  const paid = exp.paidAmount ?? 0;
+                  const remaining = exp.remainingAmount ?? Math.max(0, netTotal - paid);
+                  const pct = netTotal > 0 ? Math.min(100, Math.round((paid / netTotal) * 100)) : 0;
+
+                  return (
+                    <div
+                      key={exp._id}
+                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-sm text-slate-900 truncate">{exp.title}</p>
+                          {exp.supplierName && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                              {exp.supplierName}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          {formatDateOnly(exp.expenseDate)} • Paid{' '}
+                          <strong className="text-emerald-700">{formatINR(paid)}</strong> of{' '}
+                          <strong className="text-slate-800">{formatINR(netTotal)}</strong>
+                        </p>
+                        <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden max-w-xs">
+                          <div
+                            className="h-full bg-amber-500 rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="text-right">
+                          <span className="block text-[10px] uppercase font-bold text-amber-700">
+                            Remaining
+                          </span>
+                          <span className="text-base font-extrabold text-amber-900">
+                            {formatINR(remaining)}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => openQuickPay(exp)}
+                          className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>Pay</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Damaged Stock Summary Card */}
+        <div className="bg-white rounded-3xl border border-rose-200/80 shadow-sm p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <PackageX className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900">Damaged Items</h3>
+                <p className="text-xs text-slate-500">
+                  {metrics.damagedSummary?.totalDamagedUnits ?? 0} total damaged unit(s)
+                </p>
+              </div>
+            </div>
+            <Link to="/inventory" className="text-xs font-bold text-indigo-600 hover:underline">
+              Inventory →
+            </Link>
+          </div>
+
+          {!metrics.damagedSummary || metrics.damagedSummary.damagedVariants.length === 0 ? (
+            <p className="text-sm text-slate-500 py-4">No damaged items recorded.</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {metrics.damagedSummary.damagedVariants.map((v) => (
+                <div
+                  key={v._id}
+                  className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/80 flex justify-between items-center gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs text-slate-900 truncate">
+                      {v.product?.name || 'Product'}
+                    </p>
+                    <p className="text-[11px] text-slate-600 truncate">
+                      {v.variantLabel}
+                      {v.product?.supplierName ? ` • ${v.product.supplierName}` : ''}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-xl bg-rose-600 text-white text-xs font-bold shrink-0">
+                    {v.damagedQty} dmg
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Owner-wise Sales & Low Stock Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -391,6 +597,91 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Quick Installment Payment Modal */}
+      {payingInstallment && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 bg-emerald-600 text-white flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">Pay Seller Installment</h3>
+                <p className="text-xs text-emerald-100">
+                  {payingInstallment.title}{' '}
+                  {payingInstallment.supplierName ? `• ${payingInstallment.supplierName}` : ''}
+                </p>
+              </div>
+              <button
+                onClick={() => setPayingInstallment(null)}
+                className="p-1.5 rounded-xl text-emerald-100 hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleQuickPaySubmit} className="p-6 space-y-4">
+              {payError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {payError}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Amount Given (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Mode</label>
+                  <select
+                    value={payMode}
+                    onChange={(e) => setPayMode(e.target.value as 'CASH' | 'UPI')}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+                  >
+                    <option value="CASH">Hand Cash</option>
+                    <option value="UPI">QR Code</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Paid balance"
+                  value={payNote}
+                  onChange={(e) => setPayNote(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPayingInstallment(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={payBusy}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                >
+                  {payBusy ? 'Saving...' : 'Confirm Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

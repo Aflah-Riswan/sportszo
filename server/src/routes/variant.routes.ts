@@ -4,6 +4,7 @@ import { objectIdParamSchema } from '../dtos/common.dto';
 import {
   adjustStockSchema,
   createVariantSchema,
+  markDamagedSchema,
   updateVariantSchema,
 } from '../dtos/variant.dto';
 import { authenticateOwner } from '../middlewares/auth.middleware';
@@ -28,6 +29,12 @@ export function createVariantRoutes(controller: VariantController): Router {
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(adjustStockSchema),
     controller.adjustStock
+  );
+  router.post(
+    '/:id/damaged',
+    validateRequest(objectIdParamSchema, 'params'),
+    validateRequest(markDamagedSchema),
+    controller.markDamaged
   );
   router.get(
     '/:id/stock-history',

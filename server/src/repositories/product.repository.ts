@@ -55,6 +55,10 @@ export class ProductRepository
     if (filter.categoryId && Types.ObjectId.isValid(filter.categoryId)) {
       query.categoryId = new Types.ObjectId(filter.categoryId);
     }
+    if (filter.supplierName && filter.supplierName.trim()) {
+      const escapedSupplier = filter.supplierName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.supplierName = new RegExp(`^${escapedSupplier}$`, 'i');
+    }
 
     if (filter.search && filter.search.trim()) {
       const regex = new RegExp(filter.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -68,6 +72,7 @@ export class ProductRepository
       query.$or = [
         { name: regex },
         { brand: regex },
+        { supplierName: regex },
         { description: regex },
         ...(variantProductIds.length > 0 ? [{ _id: { $in: variantProductIds } }] : []),
       ];
@@ -154,5 +159,13 @@ export class ProductRepository
       })
       .lean();
     return doc ? this.toDomain(doc) : null;
+  }
+
+  async findDistinctSuppliers(): Promise<string[]> {
+    const suppliers = await this.model.distinct('supplierName', {
+      isActive: true,
+      supplierName: { $exists: true, $nin: ['', null] },
+    });
+    return suppliers.map((s) => String(s).trim()).filter(Boolean).sort();
   }
 }

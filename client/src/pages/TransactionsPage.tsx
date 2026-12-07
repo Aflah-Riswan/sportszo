@@ -406,6 +406,11 @@ export const TransactionsPage: React.FC = () => {
                       VOIDED
                     </span>
                   )}
+                  {(bill.customerReturns?.length ?? 0) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
+                      Return / Damaged ({bill.customerReturns?.length})
+                    </span>
+                  )}
                   <span className="text-xs text-slate-500">
                     {formatDateTime(bill.createdAt)} • By <strong>{bill.createdByName}</strong>
                   </span>
@@ -418,6 +423,12 @@ export const TransactionsPage: React.FC = () => {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
+                  {bill.paymentBreakdown.upiId && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 border border-violet-200 font-mono text-violet-800 font-semibold">
+                      <QrCode className="w-3 h-3" />
+                      UPI: {bill.paymentBreakdown.upiId}
+                    </span>
+                  )}
                   {bill.paymentBreakdown.referenceId && (
                     <span className="font-mono text-slate-500">
                       Ref: {bill.paymentBreakdown.referenceId}
@@ -562,6 +573,10 @@ export const TransactionsPage: React.FC = () => {
         onClose={() => setSelectedBill(null)}
         onPrint={(b) => setPrintBill(b)}
         onSettleCareOf={(b) => setSettlingBill(b)}
+        onUpdated={(updated) => {
+          setSelectedBill(updated);
+          loadTransactions();
+        }}
       />
 
       <SettleCareOfModal

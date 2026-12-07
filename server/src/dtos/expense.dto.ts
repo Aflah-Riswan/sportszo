@@ -1,16 +1,53 @@
 import { z } from 'zod';
 
-export const createExpenseSchema = z.object({
-  title: z.string().trim().min(2, 'Expense title is required').max(140),
-  category: z.enum(['STOCK_PURCHASE', 'OTHER']),
-  amount: z.number().positive('Amount must be greater than 0'),
+export const purchaseItemInputSchema = z.object({
+  itemName: z.string().trim().min(1, 'Item name is required').max(140),
+  quantity: z.number().int().min(1, 'Quantity must be at least 1'),
+  unitPrice: z.number().min(0, 'Unit price cannot be negative'),
+});
+
+export const createExpenseSchema = z
+  .object({
+    title: z.string().trim().min(2, 'Purchase title is required').max(140),
+    category: z.enum(['STOCK_PURCHASE', 'OTHER']),
+    amount: z.number().min(0).optional(),
+    paidAmount: z.number().min(0).optional(),
+    paymentMethod: z.enum(['CASH', 'UPI']),
+    expenseDate: z.string().optional(),
+    supplierName: z.string().trim().max(120).optional(),
+    items: z.array(purchaseItemInputSchema).optional(),
+    productId: z.string().trim().optional(),
+    variantId: z.string().trim().optional(),
+    quantityAdded: z.number().int().min(0).optional(),
+    notes: z.string().trim().max(300).optional(),
+  })
+  .refine(
+    (data) =>
+      (data.items && data.items.length > 0) || (typeof data.amount === 'number' && data.amount > 0),
+    {
+      message: 'Please add at least one purchased item or enter an amount greater than 0',
+      path: ['amount'],
+    }
+  );
+
+export const addPurchasePaymentSchema = z.object({
+  amount: z.number().positive('Payment amount must be greater than 0'),
   paymentMethod: z.enum(['CASH', 'UPI']),
-  expenseDate: z.string().optional(),
-  supplierName: z.string().trim().max(120).optional(),
-  productId: z.string().trim().optional(),
-  variantId: z.string().trim().optional(),
-  quantityAdded: z.number().int().min(0).optional(),
-  notes: z.string().trim().max(300).optional(),
+  paidAt: z.string().optional(),
+  note: z.string().trim().max(240).optional(),
+});
+
+export const returnPurchaseItemSchema = z.object({
+  itemIndex: z.number().int().min(0),
+  quantity: z.number().int().min(1, 'Return quantity must be at least 1'),
+  reason: z.string().trim().min(2, 'Return reason is required').max(240),
+});
+
+export const softDeleteExpenseSchema = z.object({
+  reason: z.string().trim().min(2, 'Reason is required').max(240).default('Marked as deleted'),
 });
 
 export type CreateExpenseDto = z.infer<typeof createExpenseSchema>;
+export type AddPurchasePaymentDto = z.infer<typeof addPurchasePaymentSchema>;
+export type ReturnPurchaseItemDto = z.infer<typeof returnPurchaseItemSchema>;
+export type SoftDeleteExpenseDto = z.infer<typeof softDeleteExpenseSchema>;

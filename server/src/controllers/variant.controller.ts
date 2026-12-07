@@ -1,5 +1,10 @@
 import { Response } from 'express';
-import { AdjustStockDto, CreateVariantDto, UpdateVariantDto } from '../dtos/variant.dto';
+import {
+  AdjustStockDto,
+  CreateVariantDto,
+  MarkDamagedDto,
+  UpdateVariantDto,
+} from '../dtos/variant.dto';
 import { AuthenticatedRequest } from '../types/express.types';
 import { IVariantService } from '../types/service.types';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -53,6 +58,16 @@ export class VariantController {
     const variant = await this.variantService.adjustStock(
       String(req.params.id),
       req.body as AdjustStockDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: variant });
+  });
+
+  markDamaged = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const variant = await this.variantService.markDamaged(
+      String(req.params.id),
+      req.body as MarkDamagedDto,
       req.owner!.id,
       req.owner!.name
     );

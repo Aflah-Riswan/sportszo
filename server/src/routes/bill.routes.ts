@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { BillController } from '../controllers/bill.controller';
-import { createBillSchema, settleCareOfSchema, voidBillSchema } from '../dtos/bill.dto';
+import {
+  createBillSchema,
+  recordCustomerReturnSchema,
+  settleCareOfSchema,
+  voidBillSchema,
+} from '../dtos/bill.dto';
 import { objectIdParamSchema } from '../dtos/common.dto';
 import { authenticateOwner } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
@@ -23,6 +28,12 @@ export function createBillRoutes(controller: BillController): Router {
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(voidBillSchema),
     controller.voidBill
+  );
+  router.post(
+    '/:id/customer-return',
+    validateRequest(objectIdParamSchema, 'params'),
+    validateRequest(recordCustomerReturnSchema),
+    controller.recordCustomerReturn
   );
 
   return router;

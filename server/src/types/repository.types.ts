@@ -26,6 +26,7 @@ export interface PaginatedResult<T> {
 export interface ProductQueryFilter {
   search?: string;
   categoryId?: string;
+  supplierName?: string;
   activeOnly?: boolean;
   page?: number;
   limit?: number;
@@ -84,6 +85,7 @@ export interface IProductRepository extends IBaseRepository<IProduct> {
   findAllWithFilter(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>>;
   findByIdWithVariants(id: string): Promise<IProductWithVariants | null>;
   findByNameAndCategory(name: string, categoryId: string): Promise<IProduct | null>;
+  findDistinctSuppliers(): Promise<string[]>;
 }
 
 export interface IVariantWithProduct extends IProductVariant {
@@ -95,7 +97,9 @@ export interface IVariantRepository extends IBaseRepository<IProductVariant> {
   findBySku(sku: string): Promise<IProductVariant | null>;
   findByProductId(productId: string): Promise<IProductVariant[]>;
   findLowStock(limit?: number): Promise<IVariantWithProduct[]>;
+  findDamagedVariants(limit?: number): Promise<IVariantWithProduct[]>;
   adjustStockAtomic(id: string, quantityDelta: number): Promise<IProductVariant | null>;
+  markDamagedAtomic(id: string, quantity: number): Promise<IProductVariant | null>;
   searchVariants(query: string, limit?: number): Promise<IVariantWithProduct[]>;
 }
 
@@ -141,6 +145,9 @@ export interface IBillRepository extends IBaseRepository<IBill> {
 export interface ExpenseQueryFilter {
   category?: ExpenseCategory;
   paymentMethod?: 'CASH' | 'UPI';
+  supplierName?: string;
+  paymentStatus?: 'PAID' | 'PARTIAL' | 'UNPAID' | 'PENDING';
+  includeDeleted?: boolean;
   startDate?: Date;
   endDate?: Date;
   search?: string;
@@ -150,15 +157,31 @@ export interface ExpenseQueryFilter {
 
 export interface ExpenseSummary {
   totalAmount: number;
+  totalBilled?: number;
+  totalRemaining?: number;
+  totalReturned?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;
   expenseCount: number;
+  pendingCount?: number;
+}
+
+export interface SellerPayableSummary {
+  supplierName: string;
+  purchaseCount: number;
+  totalBilled: number;
+  totalPaid: number;
+  totalRemaining: number;
+  totalReturned: number;
 }
 
 export interface IExpenseRepository extends IBaseRepository<IExpense> {
   findAllWithFilter(filter: ExpenseQueryFilter): Promise<PaginatedResult<IExpense>>;
   getExpenseSummary(filter: Omit<ExpenseQueryFilter, 'page' | 'limit'>): Promise<ExpenseSummary>;
+  getSellerPayablesSummary(includeDeleted?: boolean): Promise<SellerPayableSummary[]>;
+  findPendingInstallments(limit?: number): Promise<IExpense[]>;
+  findDistinctSuppliers(): Promise<string[]>;
   getDailyExpenseTrend(startDate: Date, endDate: Date): Promise<
     Array<{
       date: string;
@@ -170,6 +193,7 @@ export interface IExpenseRepository extends IBaseRepository<IExpense> {
 export interface IStockMovementRepository {
   create(data: Omit<IStockMovement, '_id' | 'createdAt'>): Promise<IStockMovement>;
   findByVariantId(variantId: string, limit?: number): Promise<IStockMovement[]>;
+  findByProductId(productId: string, limit?: number): Promise<IStockMovement[]>;
 }
 
 export interface IShopSettingsRepository {

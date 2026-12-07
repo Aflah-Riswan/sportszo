@@ -14,12 +14,14 @@ export function createProductRoutes(controller: ProductController): Router {
 
   router.use(authenticateOwner);
   router.get('/', controller.list);
+  router.get('/suppliers', controller.listSuppliers);
   router.post('/', validateRequest(createProductSchema), controller.create);
   router.post(
     '/quick-register-barcode',
     validateRequest(quickRegisterBarcodeSchema),
     controller.quickRegisterBarcode
   );
+  router.get('/:id/details', validateRequest(objectIdParamSchema, 'params'), controller.getDetails);
   router.get('/:id', validateRequest(objectIdParamSchema, 'params'), controller.getById);
   router.patch(
     '/:id',

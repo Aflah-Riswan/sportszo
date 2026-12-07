@@ -1,6 +1,12 @@
 import { Response } from 'express';
-import { CreateExpenseDto } from '../dtos/expense.dto';
+import {
+  AddPurchasePaymentDto,
+  CreateExpenseDto,
+  ReturnPurchaseItemDto,
+  SoftDeleteExpenseDto,
+} from '../dtos/expense.dto';
 import { ExpenseCategory } from '../types/domain.types';
+import { ExpenseQueryFilter } from '../types/repository.types';
 import { AuthenticatedRequest } from '../types/express.types';
 import { IExpenseService } from '../types/service.types';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -29,6 +35,11 @@ export class ExpenseController {
       paymentMethod: req.query.paymentMethod
         ? (String(req.query.paymentMethod) as 'CASH' | 'UPI')
         : undefined,
+      supplierName: req.query.supplierName ? String(req.query.supplierName) : undefined,
+      paymentStatus: req.query.paymentStatus
+        ? (String(req.query.paymentStatus) as ExpenseQueryFilter['paymentStatus'])
+        : undefined,
+      includeDeleted: req.query.includeDeleted === 'true',
       startDate,
       endDate,
       search: req.query.search ? String(req.query.search) : undefined,
@@ -39,8 +50,33 @@ export class ExpenseController {
     res.status(200).json({ success: true, data: result });
   });
 
-  remove = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
-    await this.expenseService.deleteExpense(String(req.params.id));
-    res.status(200).json({ success: true, message: 'Expense deleted' });
+  addPayment = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const updated = await this.expenseService.addPayment(
+      String(req.params.id),
+      req.body as AddPurchasePaymentDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: updated });
+  });
+
+  returnItem = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const updated = await this.expenseService.returnPurchaseItem(
+      String(req.params.id),
+      req.body as ReturnPurchaseItemDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: updated });
+  });
+
+  softDelete = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const updated = await this.expenseService.softDeleteExpense(
+      String(req.params.id),
+      (req.body || {}) as SoftDeleteExpenseDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: updated, message: 'Purchase marked as deleted' });
   });
 }

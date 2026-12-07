@@ -33,8 +33,8 @@ export const NAV_ITEMS = [
   },
   {
     to: '/expenses',
-    label: 'Expenses',
-    shortLabel: 'Expenses',
+    label: 'Purchases & Costs',
+    shortLabel: 'Purchases',
     icon: Wallet,
     activeClass: 'bg-rose-50 text-rose-800 border-rose-200',
     iconActiveClass: 'bg-rose-500 text-white',

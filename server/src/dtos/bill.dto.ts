@@ -20,6 +20,7 @@ export const paymentBreakdownSchema = z.object({
   upiAmount: z.number().min(0).default(0),
   bankAmount: z.number().min(0).default(0),
   careOfAmount: z.number().min(0).default(0),
+  upiId: z.string().trim().max(120).optional(),
   referenceId: z.string().trim().max(100).optional(),
 });
 
@@ -45,6 +46,7 @@ export const createBillSchema = z
 
 export const settleCareOfSchema = z.object({
   settledMethod: z.enum(['CASH', 'UPI']),
+  upiId: z.string().trim().max(120).optional(),
   referenceId: z.string().trim().max(100).optional(),
 });
 
@@ -52,6 +54,16 @@ export const voidBillSchema = z.object({
   reason: z.string().trim().min(3, 'Void reason is required').max(240),
 });
 
+export const recordCustomerReturnSchema = z.object({
+  itemIndex: z.number().int().min(0),
+  quantity: z.number().int().min(1, 'Quantity must be at least 1'),
+  condition: z.enum(['DAMAGED', 'GOOD']),
+  resolution: z.enum(['EXCHANGE', 'REFUND']),
+  refundAmount: z.number().min(0).default(0),
+  reason: z.string().trim().min(2, 'Reason is required').max(240),
+});
+
 export type CreateBillDto = z.infer<typeof createBillSchema>;
 export type SettleCareOfDto = z.infer<typeof settleCareOfSchema>;
 export type VoidBillDto = z.infer<typeof voidBillSchema>;
+export type RecordCustomerReturnDto = z.infer<typeof recordCustomerReturnSchema>;

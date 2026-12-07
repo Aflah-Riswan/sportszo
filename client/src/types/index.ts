@@ -38,6 +38,7 @@ export interface ProductVariant {
   costPrice: number;
   sellingPrice: number;
   stockQty: number;
+  damagedQty?: number;
   lowStockThreshold: number;
   isActive: boolean;
   product?: Product & { categoryName?: string };
@@ -49,6 +50,7 @@ export interface Product {
   categoryId: string;
   categoryName?: string;
   brand?: string;
+  supplierName?: string;
   description?: string;
   isCustomService: boolean;
   hasVariants: boolean;
@@ -70,8 +72,23 @@ export interface BillItem {
   lineTotal: number;
   lineCost?: number;
   lineProfit?: number;
+  returnedQty?: number;
+  damagedReturnedQty?: number;
   isCustomItem: boolean;
   customNote?: string;
+}
+
+export interface CustomerReturn {
+  itemIndex: number;
+  productName: string;
+  variantLabel: string;
+  quantity: number;
+  condition: 'DAMAGED' | 'GOOD';
+  resolution: 'EXCHANGE' | 'REFUND';
+  refundAmount: number;
+  reason: string;
+  returnedAt: string;
+  recordedByName: string;
 }
 
 export interface PaymentBreakdown {
@@ -79,6 +96,7 @@ export interface PaymentBreakdown {
   upiAmount: number;
   bankAmount: number;
   careOfAmount: number;
+  upiId?: string;
   referenceId?: string;
 }
 
@@ -89,6 +107,7 @@ export interface Bill {
   subtotal: number;
   billDiscount: number;
   grandTotal: number;
+  refundTotal?: number;
   totalCost?: number;
   totalProfit?: number;
   paymentMethod: PaymentMethod;
@@ -103,6 +122,7 @@ export interface Bill {
   customerPhone?: string;
   notes?: string;
   status: BillStatus;
+  customerReturns?: CustomerReturn[];
   createdBy: string;
   createdByName: string;
   voidedBy?: string;
@@ -145,7 +165,7 @@ export interface StockMovement {
   _id: string;
   variantId: string;
   productId: string;
-  type: 'IN' | 'OUT' | 'ADJUSTMENT' | 'SALE' | 'VOID_RETURN';
+  type: 'IN' | 'OUT' | 'ADJUSTMENT' | 'SALE' | 'VOID_RETURN' | 'DAMAGED' | 'SELLER_RETURN' | 'CUSTOMER_RETURN';
   quantityChange: number;
   previousStock: number;
   newStock: number;
@@ -169,6 +189,15 @@ export interface CartItem {
   itemDiscount: number;
   isCustomItem: boolean;
   customNote?: string;
+}
+
+export interface SellerPayableSummary {
+  supplierName: string;
+  purchaseCount: number;
+  totalBilled: number;
+  totalPaid: number;
+  totalRemaining: number;
+  totalReturned: number;
 }
 
 export interface DashboardMetrics {
@@ -200,24 +229,74 @@ export interface DashboardMetrics {
     upiTotal: number;
     bankTotal: number;
   }>;
+  pendingInstallments?: Expense[];
+  sellerPayables?: SellerPayableSummary[];
+  damagedSummary?: {
+    totalDamagedUnits: number;
+    damagedVariants: ProductVariant[];
+  };
 }
 
 export type ExpenseCategory = 'STOCK_PURCHASE' | 'OTHER';
+export type ExpenseStatus = 'ACTIVE' | 'DELETED';
+
+export interface PurchaseItem {
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  returnedQty?: number;
+  returnedAmount?: number;
+}
+
+export interface PurchasePayment {
+  amount: number;
+  paymentMethod: 'CASH' | 'UPI';
+  paidAt: string;
+  recordedBy: string;
+  recordedByName: string;
+  note?: string;
+}
+
+export interface SellerReturn {
+  itemIndex: number;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  returnAmount: number;
+  reason: string;
+  returnedAt: string;
+  recordedByName: string;
+}
 
 export interface Expense {
   _id: string;
   title: string;
   category: ExpenseCategory;
   amount: number;
+  grossAmount?: number;
+  totalAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  returnedAmount?: number;
+  cashPaidAmount?: number;
+  upiPaidAmount?: number;
   paymentMethod: 'CASH' | 'UPI';
   expenseDate: string;
   supplierName?: string;
+  items?: PurchaseItem[];
+  payments?: PurchasePayment[];
+  returns?: SellerReturn[];
   productId?: string;
   variantId?: string;
   productName?: string;
   variantLabel?: string;
   quantityAdded?: number;
   notes?: string;
+  status?: ExpenseStatus;
+  deletedAt?: string;
+  deletedByName?: string;
+  deleteReason?: string;
   recordedBy: string;
   recordedByName: string;
   createdAt: string;
@@ -225,10 +304,14 @@ export interface Expense {
 
 export interface ExpenseSummary {
   totalAmount: number;
+  totalBilled?: number;
+  totalRemaining?: number;
+  totalReturned?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;
   expenseCount: number;
+  pendingCount?: number;
 }
 
 export interface DailyTrendPoint {

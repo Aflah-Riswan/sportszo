@@ -31,6 +31,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
   const [productName, setProductName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
+  const [supplierName, setSupplierName] = useState('');
   const [fit, setFit] = useState('Senior');
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
@@ -46,6 +47,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
       setError(null);
       setProductName('');
       setBrand('');
+      setSupplierName('');
       setFit('Senior');
       setSize('');
       setColor('');
@@ -84,6 +86,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
               productName: productName.trim(),
               categoryId,
               brand: brand.trim() || undefined,
+              supplierName: supplierName.trim() || undefined,
             }),
         attributes: {
           ...(fit.trim() ? { fit: fit.trim() } : {}),
@@ -198,6 +201,19 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
                   value={brand}
                   onChange={(e) => setBrand(e.target.value)}
                   placeholder="e.g. Nivia, Cosco"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Seller / Supplier Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder="e.g. King Sports"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 />
               </div>

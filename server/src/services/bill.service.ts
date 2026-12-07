@@ -1,8 +1,20 @@
-import { CreateBillDto, SettleCareOfDto, VoidBillDto } from '../dtos/bill.dto';
-import { IBill, IBillItem, IPaymentBreakdown, PaymentMethod } from '../types/domain.types';
+import {
+  CreateBillDto,
+  RecordCustomerReturnDto,
+  SettleCareOfDto,
+  VoidBillDto,
+} from '../dtos/bill.dto';
+import {
+  IBill,
+  IBillItem,
+  ICustomerReturn,
+  IPaymentBreakdown,
+  PaymentMethod,
+} from '../types/domain.types';
 import {
   BillQueryFilter,
   IBillRepository,
+  IShopSettingsRepository,
   IStockMovementRepository,
   IVariantRepository,
   PaginatedResult,
@@ -20,13 +32,15 @@ export class BillService implements IBillService {
   constructor(
     private readonly billRepo: IBillRepository,
     private readonly variantRepo: IVariantRepository,
-    private readonly stockMovementRepo: IStockMovementRepository
+    private readonly stockMovementRepo: IStockMovementRepository,
+    private readonly settingsRepo?: IShopSettingsRepository
   ) {}
 
   private normalizePaymentBreakdown(
     method: PaymentMethod,
     grandTotal: number,
-    raw: Partial<IPaymentBreakdown>
+    raw: Partial<IPaymentBreakdown>,
+    defaultUpiId?: string
   ): IPaymentBreakdown {
     if (method === 'CASH') {
       return {
@@ -43,6 +57,7 @@ export class BillService implements IBillService {
         upiAmount: grandTotal,
         bankAmount: 0,
         careOfAmount: 0,
+        upiId: raw.upiId?.trim() || defaultUpiId || undefined,
         referenceId: raw.referenceId,
       };
     }
@@ -131,10 +146,16 @@ export class BillService implements IBillService {
       );
       const totalProfit = roundMoney(grandTotal - totalCost);
 
+      const settings =
+        dto.paymentMethod === 'UPI' && !dto.paymentBreakdown.upiId && this.settingsRepo
+          ? await this.settingsRepo.getSettings()
+          : null;
+
       const paymentBreakdown = this.normalizePaymentBreakdown(
         dto.paymentMethod,
         grandTotal,
-        dto.paymentBreakdown
+        dto.paymentBreakdown,
+        settings?.upiId
       );
 
       const datePrefix = formatBillDatePrefix();
@@ -217,6 +238,11 @@ export class BillService implements IBillService {
       throw new BadRequestError('This bill is not an unsettled Care Of bill');
     }
 
+    const settings =
+      dto.settledMethod === 'UPI' && !dto.upiId && this.settingsRepo
+        ? await this.settingsRepo.getSettings()
+        : null;
+
     const updated = await this.billRepo.updateById(id, {
       paymentMethod: dto.settledMethod,
       isCareOfSettled: true,
@@ -228,8 +254,138 @@ export class BillService implements IBillService {
         upiAmount: dto.settledMethod === 'UPI' ? bill.grandTotal : 0,
         bankAmount: 0,
         careOfAmount: 0,
+        upiId:
+          dto.settledMethod === 'UPI'
+            ? dto.upiId?.trim() || settings?.upiId || bill.paymentBreakdown.upiId
+            : undefined,
         referenceId: dto.referenceId || bill.paymentBreakdown.referenceId,
       },
+    });
+
+    if (!updated) throw new NotFoundError('Bill not found');
+    return updated;
+  }
+
+  async recordCustomerReturn(
+    id: string,
+    dto: RecordCustomerReturnDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IBill> {
+    const bill = await this.billRepo.findById(id);
+    if (!bill) throw new NotFoundError('Bill not found');
+    if (bill.status === 'VOIDED') {
+      throw new BadRequestError('Cannot record a return on a voided bill');
+    }
+
+    const items = [...bill.items];
+    const targetItem = items[dto.itemIndex];
+    if (!targetItem) {
+      throw new BadRequestError('Selected bill item was not found');
+    }
+
+    const alreadyReturned = targetItem.returnedQty ?? 0;
+    const maxQty = targetItem.quantity - alreadyReturned;
+    if (dto.quantity > maxQty) {
+      throw new BadRequestError(
+        `Cannot return ${dto.quantity} unit(s). Only ${maxQty} remaining on this bill.`
+      );
+    }
+
+    const refundAmt =
+      dto.resolution === 'REFUND' ? roundMoney(Math.min(bill.grandTotal, dto.refundAmount)) : 0;
+
+    items[dto.itemIndex] = {
+      ...targetItem,
+      returnedQty: alreadyReturned + dto.quantity,
+      damagedReturnedQty:
+        (targetItem.damagedReturnedQty ?? 0) + (dto.condition === 'DAMAGED' ? dto.quantity : 0),
+    };
+
+    // Update stock / damaged counter if linked to an inventory variant
+    if (targetItem.variantId && !targetItem.isCustomItem) {
+      const existingVariant = await this.variantRepo.findById(targetItem.variantId);
+      if (existingVariant) {
+        if (dto.condition === 'DAMAGED') {
+          await this.variantRepo.updateById(targetItem.variantId, {
+            damagedQty: (existingVariant.damagedQty ?? 0) + dto.quantity,
+          });
+          await this.stockMovementRepo.create({
+            variantId: targetItem.variantId,
+            productId: existingVariant.productId,
+            type: 'DAMAGED',
+            quantityChange: 0,
+            previousStock: existingVariant.stockQty,
+            newStock: existingVariant.stockQty,
+            reason: `Customer damaged return on ${bill.billNumber}: ${dto.reason} (${dto.resolution})`,
+            referenceBillId: bill._id,
+            performedBy: ownerId,
+            performedByName: ownerName,
+          });
+        } else if (dto.resolution === 'REFUND') {
+          const restored = await this.variantRepo.adjustStockAtomic(
+            targetItem.variantId,
+            dto.quantity
+          );
+          if (restored) {
+            await this.stockMovementRepo.create({
+              variantId: targetItem.variantId,
+              productId: existingVariant.productId,
+              type: 'CUSTOMER_RETURN',
+              quantityChange: dto.quantity,
+              previousStock: existingVariant.stockQty,
+              newStock: restored.stockQty,
+              reason: `Customer good return on ${bill.billNumber}: ${dto.reason}`,
+              referenceBillId: bill._id,
+              performedBy: ownerId,
+              performedByName: ownerName,
+            });
+          }
+        }
+      }
+    }
+
+    const nextGrandTotal = roundMoney(Math.max(0, bill.grandTotal - refundAmt));
+    const nextRefundTotal = roundMoney((bill.refundTotal ?? 0) + refundAmt);
+    const nextTotalProfit =
+      refundAmt > 0
+        ? roundMoney(nextGrandTotal - (bill.totalCost ?? 0))
+        : (bill.totalProfit ?? 0);
+
+    const nextBreakdown: IPaymentBreakdown = { ...bill.paymentBreakdown };
+    if (refundAmt > 0) {
+      if (bill.paymentMethod === 'CASH') {
+        nextBreakdown.cashAmount = nextGrandTotal;
+      } else if (bill.paymentMethod === 'UPI') {
+        nextBreakdown.upiAmount = nextGrandTotal;
+      } else {
+        nextBreakdown.careOfAmount = nextGrandTotal;
+      }
+    }
+
+    const nextReturns: ICustomerReturn[] = [
+      ...(bill.customerReturns ?? []),
+      {
+        itemIndex: dto.itemIndex,
+        productName: targetItem.productName,
+        variantLabel: targetItem.variantLabel,
+        quantity: dto.quantity,
+        condition: dto.condition,
+        resolution: dto.resolution,
+        refundAmount: refundAmt,
+        reason: dto.reason,
+        returnedAt: new Date(),
+        recordedByName: ownerName,
+      },
+    ];
+
+    const updated = await this.billRepo.updateById(id, {
+      items,
+      grandTotal: nextGrandTotal,
+      refundTotal: nextRefundTotal,
+      totalProfit: nextTotalProfit,
+      paymentBreakdown: nextBreakdown,
+      customerReturns: nextReturns,
     });
 
     if (!updated) throw new NotFoundError('Bill not found');

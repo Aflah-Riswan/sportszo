@@ -47,6 +47,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
+  const [supplierName, setSupplierName] = useState('');
   const [description, setDescription] = useState('');
   const [variants, setVariants] = useState<VariantDraft[]>([{ ...EMPTY_VARIANT }]);
   const [saving, setSaving] = useState(false);
@@ -59,11 +60,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setName(editingProduct.name);
       setCategoryId(editingProduct.categoryId);
       setBrand(editingProduct.brand || '');
+      setSupplierName(editingProduct.supplierName || '');
       setDescription(editingProduct.description || '');
     } else {
       setName('');
       setCategoryId(categories[0]?._id || '');
       setBrand('');
+      setSupplierName('');
       setDescription('');
       setVariants([{ ...EMPTY_VARIANT }]);
     }
@@ -96,6 +99,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           name: name.trim(),
           categoryId,
           brand: brand.trim() || undefined,
+          supplierName: supplierName.trim() || undefined,
           description: description.trim() || undefined,
           isCustomService: false,
         });
@@ -104,6 +108,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           name: name.trim(),
           categoryId,
           brand: brand.trim() || undefined,
+          supplierName: supplierName.trim() || undefined,
           description: description.trim() || undefined,
           isCustomService: false,
           hasVariants: true,
@@ -217,7 +222,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Seller / Supplier Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                placeholder="e.g. King Sports, Metro Distributors"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Description / Material Note (Optional)
               </label>

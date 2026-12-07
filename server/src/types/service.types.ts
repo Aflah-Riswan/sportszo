@@ -6,16 +6,31 @@ import {
   OwnerPublicDto,
   UpdateOwnerDto,
 } from '../dtos/auth.dto';
-import { CreateBillDto, SettleCareOfDto, VoidBillDto } from '../dtos/bill.dto';
+import {
+  CreateBillDto,
+  RecordCustomerReturnDto,
+  SettleCareOfDto,
+  VoidBillDto,
+} from '../dtos/bill.dto';
 import { CreateCategoryDto, UpdateCategoryDto } from '../dtos/category.dto';
 import {
   CreateProductDto,
   QuickRegisterBarcodeDto,
   UpdateProductDto,
 } from '../dtos/product.dto';
-import { CreateExpenseDto } from '../dtos/expense.dto';
+import {
+  AddPurchasePaymentDto,
+  CreateExpenseDto,
+  ReturnPurchaseItemDto,
+  SoftDeleteExpenseDto,
+} from '../dtos/expense.dto';
 import { UpdateSettingsDto } from '../dtos/settings.dto';
-import { AdjustStockDto, CreateVariantDto, UpdateVariantDto } from '../dtos/variant.dto';
+import {
+  AdjustStockDto,
+  CreateVariantDto,
+  MarkDamagedDto,
+  UpdateVariantDto,
+} from '../dtos/variant.dto';
 import {
   IBill,
   ICategory,
@@ -34,6 +49,7 @@ import {
   PaginatedResult,
   PaymentChannelSummary,
   ProductQueryFilter,
+  SellerPayableSummary,
 } from './repository.types';
 
 export interface IAuthService {
@@ -55,6 +71,11 @@ export interface ICategoryService {
 export interface IProductService {
   listProducts(filter: ProductQueryFilter): Promise<PaginatedResult<IProductWithVariants>>;
   getProductById(id: string): Promise<IProductWithVariants>;
+  getProductDetails(id: string): Promise<{
+    product: IProductWithVariants;
+    stockMovements: IStockMovement[];
+  }>;
+  listSuppliers(): Promise<string[]>;
   createProduct(dto: CreateProductDto, ownerId: string): Promise<IProductWithVariants>;
   updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct>;
   quickRegisterByBarcode(
@@ -76,6 +97,12 @@ export interface IVariantService {
     ownerId: string,
     ownerName: string
   ): Promise<IProductVariant>;
+  markDamaged(
+    id: string,
+    dto: MarkDamagedDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IProductVariant>;
   getStockHistory(variantId: string): Promise<IStockMovement[]>;
 }
 
@@ -87,6 +114,12 @@ export interface IBillService {
   }>;
   getBillById(id: string): Promise<IBill>;
   settleCareOfBill(id: string, dto: SettleCareOfDto, ownerName: string): Promise<IBill>;
+  recordCustomerReturn(
+    id: string,
+    dto: RecordCustomerReturnDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IBill>;
   voidBill(id: string, dto: VoidBillDto, ownerId: string, ownerName: string): Promise<IBill>;
 }
 
@@ -99,8 +132,26 @@ export interface IExpenseService {
   listExpenses(filter: ExpenseQueryFilter): Promise<{
     expenses: PaginatedResult<IExpense>;
     summary: ExpenseSummary;
+    sellerSummaries: SellerPayableSummary[];
   }>;
-  deleteExpense(id: string): Promise<void>;
+  addPayment(
+    id: string,
+    dto: AddPurchasePaymentDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense>;
+  returnPurchaseItem(
+    id: string,
+    dto: ReturnPurchaseItemDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense>;
+  softDeleteExpense(
+    id: string,
+    dto: SoftDeleteExpenseDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense>;
 }
 
 export interface DailyTrendPoint {
@@ -145,6 +196,12 @@ export interface IAnalyticsService {
       upiTotal: number;
       bankTotal: number;
     }>;
+    pendingInstallments: IExpense[];
+    sellerPayables: SellerPayableSummary[];
+    damagedSummary: {
+      totalDamagedUnits: number;
+      damagedVariants: IVariantWithProduct[];
+    };
   }>;
 }
 

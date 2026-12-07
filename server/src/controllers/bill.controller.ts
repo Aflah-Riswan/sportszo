@@ -1,5 +1,10 @@
 import { Response } from 'express';
-import { CreateBillDto, SettleCareOfDto, VoidBillDto } from '../dtos/bill.dto';
+import {
+  CreateBillDto,
+  RecordCustomerReturnDto,
+  SettleCareOfDto,
+  VoidBillDto,
+} from '../dtos/bill.dto';
 import { PaymentMethod } from '../types/domain.types';
 import { AuthenticatedRequest } from '../types/express.types';
 import { IBillService } from '../types/service.types';
@@ -59,6 +64,16 @@ export class BillController {
     const bill = await this.billService.voidBill(
       String(req.params.id),
       req.body as VoidBillDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: bill });
+  });
+
+  recordCustomerReturn = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const bill = await this.billService.recordCustomerReturn(
+      String(req.params.id),
+      req.body as RecordCustomerReturnDto,
       req.owner!.id,
       req.owner!.name
     );

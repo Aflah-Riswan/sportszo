@@ -2,28 +2,41 @@ import { describe, expect, it, vi } from 'vitest';
 import { BillService } from '../../services/bill.service';
 import {
   IBillRepository,
+  IShopSettingsRepository,
   IStockMovementRepository,
   IVariantRepository,
 } from '../../types/repository.types';
 
 function createMocks() {
+  const billStore: Record<string, any> = {};
   const billRepo = {
-    create: vi.fn(async (data) => ({ ...data, _id: 'bill-1', createdAt: new Date(), updatedAt: new Date() })),
+    create: vi.fn(async (data) => {
+      const created = { ...data, _id: 'bill-1', createdAt: new Date(), updatedAt: new Date() };
+      billStore[created._id] = created;
+      return created;
+    }),
     getNextBillSequence: vi.fn(async () => 1),
-    findById: vi.fn(),
+    findById: vi.fn(async (id: string) => billStore[id] ?? null),
     findAllWithFilter: vi.fn(),
     findByBillNumber: vi.fn(),
     getPaymentSummary: vi.fn(),
     getTopSellingProducts: vi.fn(),
     getOwnerWiseSales: vi.fn(),
     getDailySalesTrend: vi.fn(),
-    updateById: vi.fn(),
+    updateById: vi.fn(async (id: string, data: Record<string, unknown>) => {
+      if (!billStore[id]) return null;
+      billStore[id] = { ...billStore[id], ...data };
+      return billStore[id];
+    }),
     deleteById: vi.fn(),
   } as unknown as IBillRepository;
 
-  const stockStore: Record<string, { stockQty: number; productId: string; variantLabel: string }> = {
-    'var-1': { stockQty: 10, productId: 'prod-1', variantLabel: 'L / Blue' },
-    'var-2': { stockQty: 1, productId: 'prod-2', variantLabel: 'UK 8 / Black' },
+  const stockStore: Record<
+    string,
+    { stockQty: number; damagedQty: number; productId: string; variantLabel: string }
+  > = {
+    'var-1': { stockQty: 10, damagedQty: 0, productId: 'prod-1', variantLabel: 'L / Blue' },
+    'var-2': { stockQty: 1, damagedQty: 0, productId: 'prod-2', variantLabel: 'UK 8 / Black' },
   };
 
   const variantRepo = {
@@ -39,6 +52,7 @@ function createMocks() {
         costPrice: 100,
         sellingPrice: 300,
         stockQty: s.stockQty,
+        damagedQty: s.damagedQty,
         lowStockThreshold: 5,
         isActive: true,
         createdBy: 'owner-1',
@@ -62,12 +76,19 @@ function createMocks() {
         costPrice: 100,
         sellingPrice: 300,
         stockQty: s.stockQty,
+        damagedQty: s.damagedQty,
         lowStockThreshold: 5,
         isActive: true,
         createdBy: 'owner-1',
         createdAt: new Date(),
         updatedAt: new Date(),
       };
+    }),
+    updateById: vi.fn(async (id: string, patch: { damagedQty?: number }) => {
+      const s = stockStore[id];
+      if (!s) return null;
+      if (patch.damagedQty !== undefined) s.damagedQty = patch.damagedQty;
+      return { _id: id, damagedQty: s.damagedQty };
     }),
   } as unknown as IVariantRepository;
 
@@ -76,7 +97,19 @@ function createMocks() {
     findByVariantId: vi.fn(async () => []),
   } as unknown as IStockMovementRepository;
 
-  return { billRepo, variantRepo, stockMovementRepo, stockStore };
+  const settingsRepo = {
+    getSettings: vi.fn(async () => ({
+      _id: 'set-1',
+      shopName: 'SPORTSZO',
+      upiId: 'sportszo@okaxis',
+      currencySymbol: '₹',
+      currencyCode: 'INR',
+      defaultPrintFormat: 'THERMAL_58MM',
+      updatedAt: new Date(),
+    })),
+  } as unknown as IShopSettingsRepository;
+
+  return { billRepo, variantRepo, stockMovementRepo, settingsRepo, stockStore };
 }
 
 describe('BillService', () => {
@@ -304,5 +337,55 @@ describe('BillService', () => {
     ).rejects.toThrow(/Insufficient stock/);
 
     expect(stockStore['var-1'].stockQty).toBe(10);
+  });
+
+  it('snapshots UPI ID on QR bills and handles customer damaged returns (exchange and refund)', async () => {
+    const { billRepo, variantRepo, stockMovementRepo, settingsRepo, stockStore } = createMocks();
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo, settingsRepo);
+
+    const created = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 2,
+            unitPrice: 400,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'UPI',
+        paymentBreakdown: { cashAmount: 0, upiAmount: 800, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(created.paymentBreakdown.upiId).toBe('sportszo@okaxis');
+
+    // Customer returns 1 unit as DAMAGED + REFUND of 400
+    const updated = await service.recordCustomerReturn(
+      created._id,
+      {
+        itemIndex: 0,
+        quantity: 1,
+        condition: 'DAMAGED',
+        resolution: 'REFUND',
+        refundAmount: 400,
+        reason: 'Stitching torn',
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(updated.grandTotal).toBe(400);
+    expect(updated.refundTotal).toBe(400);
+    expect(updated.paymentBreakdown.upiAmount).toBe(400);
+    expect(stockStore['var-1'].damagedQty).toBe(1);
+    expect(updated.customerReturns).toHaveLength(1);
   });
 });

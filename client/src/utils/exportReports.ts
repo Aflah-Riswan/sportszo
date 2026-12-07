@@ -58,7 +58,7 @@ export async function exportSalesToExcel({
     views: [{ state: 'frozen', ySplit: 13 }],
   });
 
-  sheet.mergeCells('A1:O1');
+  sheet.mergeCells('A1:P1');
   const titleCell = sheet.getCell('A1');
   titleCell.value = `${shopName} — Sales & Profit Report`;
   titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -66,7 +66,7 @@ export async function exportSalesToExcel({
   titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
   sheet.getRow(1).height = 30;
 
-  sheet.mergeCells('A2:O2');
+  sheet.mergeCells('A2:P2');
   const subCell = sheet.getCell('A2');
   subCell.value = `Period: ${periodText}   |   Filter: ${paymentFilterLabel}   |   Generated: ${new Date().toLocaleString('en-IN')}`;
   subCell.font = { name: 'Calibri', size: 10, color: { argb: 'FF334155' } };
@@ -151,6 +151,7 @@ export async function exportSalesToExcel({
     'Customer',
     'Items Sold',
     'Payment Mode',
+    'UPI ID',
     'Hand Cash',
     'QR Code',
     'Care Of',
@@ -171,9 +172,9 @@ export async function exportSalesToExcel({
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: idx === 12 ? 'FF065F46' : 'FF1E293B' },
+      fgColor: { argb: idx === 13 ? 'FF065F46' : 'FF1E293B' },
     };
-    const isNumCol = idx >= 6 && idx <= 12;
+    const isNumCol = idx >= 7 && idx <= 13;
     const isCenterCol = idx === 2 || idx === 5;
     cell.alignment = {
       vertical: 'middle',
@@ -216,6 +217,7 @@ export async function exportSalesToExcel({
       b.customerName || 'Walk-in',
       itemsText,
       formatModeLabel(b),
+      b.paymentBreakdown.upiId || '-',
       b.paymentBreakdown.cashAmount || 0,
       b.paymentBreakdown.upiAmount || 0,
       b.paymentBreakdown.careOfAmount || 0,
@@ -231,14 +233,14 @@ export async function exportSalesToExcel({
     values.forEach((val, colIdx) => {
       const cell = row.getCell(colIdx + 1);
       cell.value = val;
-      const isNumCol = colIdx >= 6 && colIdx <= 12;
+      const isNumCol = colIdx >= 7 && colIdx <= 13;
       const isCenterCol = colIdx === 2 || colIdx === 5;
-      const isProfitCol = colIdx === 12;
+      const isProfitCol = colIdx === 13;
 
       cell.font = {
         name: 'Calibri',
         size: 10,
-        bold: colIdx === 10 || colIdx === 12 || colIdx === 0,
+        bold: colIdx === 11 || colIdx === 13 || colIdx === 0,
         color: {
           argb:
             b.status === 'VOIDED'
@@ -276,6 +278,7 @@ export async function exportSalesToExcel({
     '',
     `${summary.billCount} completed bill(s)`,
     '',
+    '',
     sumCash,
     sumUpi,
     sumCareOf,
@@ -289,12 +292,12 @@ export async function exportSalesToExcel({
   totalsValues.forEach((val, colIdx) => {
     const cell = totalsRow.getCell(colIdx + 1);
     cell.value = val;
-    const isNumCol = colIdx >= 6 && colIdx <= 12;
+    const isNumCol = colIdx >= 7 && colIdx <= 13;
     cell.font = {
       name: 'Calibri',
       size: 10,
       bold: true,
-      color: { argb: colIdx === 12 ? 'FF065F46' : 'FF0F172A' },
+      color: { argb: colIdx === 13 ? 'FF065F46' : 'FF0F172A' },
     };
     cell.alignment = {
       vertical: 'middle',
@@ -306,12 +309,12 @@ export async function exportSalesToExcel({
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: colIdx === 12 ? 'FFD1FAE5' : 'FFE2E8F0' },
+      fgColor: { argb: colIdx === 13 ? 'FFD1FAE5' : 'FFE2E8F0' },
     };
     cell.border = THIN_BORDER;
   });
 
-  const colWidths = [22, 22, 13, 18, 42, 22, 14, 14, 14, 13, 15, 14, 15, 18, 26];
+  const colWidths = [22, 22, 13, 18, 42, 22, 24, 14, 14, 14, 13, 15, 14, 15, 18, 26];
   colWidths.forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
@@ -503,9 +506,10 @@ export async function exportSalesToPdf({
         'Date & Time',
         'Customer',
         'Items',
-        'Payment Mode',
-        'Hand Cash',
-        'QR Code',
+        'Mode',
+        'UPI ID',
+        'Cash',
+        'QR',
         'Care Of',
         'Total',
         'Profit',
@@ -518,6 +522,7 @@ export async function exportSalesToPdf({
       b.customerName || 'Walk-in',
       b.items.map((it) => `${it.productName} (${it.variantLabel}) x${it.quantity}`).join(', '),
       formatModeLabel(b),
+      b.paymentBreakdown.upiId || '-',
       b.paymentBreakdown.cashAmount > 0 ? formatPdfRs(b.paymentBreakdown.cashAmount) : '-',
       b.paymentBreakdown.upiAmount > 0 ? formatPdfRs(b.paymentBreakdown.upiAmount) : '-',
       (b.paymentBreakdown.careOfAmount ?? 0) > 0
@@ -534,6 +539,7 @@ export async function exportSalesToPdf({
         '',
         `${summary.billCount} completed bill(s)`,
         '',
+        '',
         formatPdfRs(summary.totalCash),
         formatPdfRs(summary.totalUpi),
         formatPdfRs(summary.totalCareOf ?? 0),
@@ -543,8 +549,8 @@ export async function exportSalesToPdf({
       ],
     ],
     styles: {
-      fontSize: 7.5,
-      cellPadding: 2.2,
+      fontSize: 7.2,
+      cellPadding: 2,
       valign: 'middle',
     },
     headStyles: {
@@ -558,9 +564,9 @@ export async function exportSalesToPdf({
       fontStyle: 'bold',
     },
     columnStyles: {
-      3: { cellWidth: 52 },
-      8: { fontStyle: 'bold', halign: 'right' },
-      9: { fontStyle: 'bold', halign: 'right', textColor: [6, 95, 70] },
+      3: { cellWidth: 46 },
+      9: { fontStyle: 'bold', halign: 'right' },
+      10: { fontStyle: 'bold', halign: 'right', textColor: [6, 95, 70] },
     },
     alternateRowStyles: {
       fillColor: [248, 250, 252],

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Banknote, CheckCircle2, QrCode, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { billApi } from '../../services/bill.service';
 import { Bill } from '../../types';
 import { formatINR } from '../../utils/format';
@@ -15,9 +16,18 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
   onClose,
   onSettled,
 }) => {
+  const { settings } = useAuth();
   const [method, setMethod] = useState<'CASH' | 'UPI'>('CASH');
+  const [upiId, setUpiId] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (bill) {
+      setUpiId(settings?.upiId || '');
+      setReferenceId('');
+    }
+  }, [bill, settings?.upiId]);
 
   if (!bill) return null;
 
@@ -25,7 +35,12 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
     e.preventDefault();
     setSaving(true);
     try {
-      await billApi.settleCareOf(bill._id, method, referenceId.trim() || undefined);
+      await billApi.settleCareOf(
+        bill._id,
+        method,
+        referenceId.trim() || undefined,
+        method === 'UPI' ? upiId.trim() || undefined : undefined
+      );
       setReferenceId('');
       onSettled();
       onClose();
@@ -92,17 +107,31 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
           </div>
 
           {method === 'UPI' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                QR / UTR Reference (Optional)
-              </label>
-              <input
-                type="text"
-                value={referenceId}
-                onChange={(e) => setReferenceId(e.target.value)}
-                placeholder="e.g. UPI Ref ID"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-              />
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Received UPI ID
+                </label>
+                <input
+                  type="text"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  placeholder="e.g. shop@okaxis"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  QR / UTR Reference (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={referenceId}
+                  onChange={(e) => setReferenceId(e.target.value)}
+                  placeholder="e.g. UPI Ref ID"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
             </div>
           )}
 
