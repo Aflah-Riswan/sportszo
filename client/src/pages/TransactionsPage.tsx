@@ -219,7 +219,7 @@ export const TransactionsPage: React.FC = () => {
             {formatINR(summary.grandTotal)}
           </p>
           <p className="text-xs max-sm:text-[11px] text-slate-500 mt-1">
-            {summary.billCount} completed bills
+            {summary.billCount} paid bills (excl. C/O pending)
           </p>
         </div>
 
@@ -277,7 +277,7 @@ export const TransactionsPage: React.FC = () => {
             {formatINR(summary.totalCareOf ?? 0)}
           </p>
           <p className="text-xs max-sm:text-[11px] text-amber-700 mt-1">
-            {summary.careOfBillCount ?? 0} pay-later bills
+            {summary.careOfBillCount ?? 0} pending (added when paid)
           </p>
         </div>
       </div>

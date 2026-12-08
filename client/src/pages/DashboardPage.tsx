@@ -241,7 +241,7 @@ export const DashboardPage: React.FC = () => {
             {formatINR(metrics.periodSummary.grandTotal)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            {metrics.periodSummary.billCount} bill(s) • Cash{' '}
+            {metrics.periodSummary.billCount} paid bill(s) • Cash{' '}
             <span className="font-semibold text-teal-700">
               {formatINR(metrics.periodSummary.totalCash)}
             </span>{' '}
@@ -249,16 +249,13 @@ export const DashboardPage: React.FC = () => {
             <span className="font-semibold text-violet-700">
               {formatINR(metrics.periodSummary.totalUpi)}
             </span>
-            {(metrics.periodSummary.totalCareOf ?? 0) > 0 && (
-              <>
-                {' '}
-                • C/O{' '}
-                <span className="font-semibold text-amber-700">
-                  {formatINR(metrics.periodSummary.totalCareOf)}
-                </span>
-              </>
-            )}
           </p>
+          {(metrics.periodSummary.totalCareOf ?? 0) > 0 && (
+            <p className="text-[11px] max-sm:text-[10px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
+              Care Of Pending: {formatINR(metrics.periodSummary.totalCareOf)} (
+              {metrics.periodSummary.careOfBillCount ?? 0} bill)
+            </p>
+          )}
         </div>
 
         <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">

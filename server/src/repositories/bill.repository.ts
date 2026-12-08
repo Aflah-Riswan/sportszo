@@ -109,10 +109,32 @@ export class BillRepository
           totalUpi: { $sum: '$paymentBreakdown.upiAmount' },
           totalBank: { $sum: '$paymentBreakdown.bankAmount' },
           totalCareOf: { $sum: { $ifNull: ['$paymentBreakdown.careOfAmount', 0] } },
-          grandTotal: { $sum: '$grandTotal' },
-          totalCost: { $sum: { $ifNull: ['$totalCost', 0] } },
-          totalProfit: { $sum: { $ifNull: ['$totalProfit', 0] } },
-          billCount: { $sum: 1 },
+          grandTotal: {
+            $sum: {
+              $cond: [{ $ne: ['$paymentMethod', 'CARE_OF'] }, '$grandTotal', 0],
+            },
+          },
+          totalCost: {
+            $sum: {
+              $cond: [
+                { $ne: ['$paymentMethod', 'CARE_OF'] },
+                { $ifNull: ['$totalCost', 0] },
+                0,
+              ],
+            },
+          },
+          totalProfit: {
+            $sum: {
+              $cond: [
+                { $ne: ['$paymentMethod', 'CARE_OF'] },
+                { $ifNull: ['$totalProfit', 0] },
+                0,
+              ],
+            },
+          },
+          billCount: {
+            $sum: { $cond: [{ $ne: ['$paymentMethod', 'CARE_OF'] }, 1, 0] },
+          },
           cashBillCount: {
             $sum: { $cond: [{ $eq: ['$paymentMethod', 'CASH'] }, 1, 0] },
           },
@@ -152,7 +174,10 @@ export class BillRepository
   }
 
   async getTopSellingProducts(startDate?: Date, endDate?: Date, limit = 8) {
-    const match: Record<string, unknown> = { status: 'COMPLETED' };
+    const match: Record<string, unknown> = {
+      status: 'COMPLETED',
+      paymentMethod: { $ne: 'CARE_OF' },
+    };
     if (startDate || endDate) {
       const dateQuery: Record<string, Date> = {};
       if (startDate) dateQuery.$gte = startDate;
@@ -190,7 +215,10 @@ export class BillRepository
   }
 
   async getOwnerWiseSales(startDate?: Date, endDate?: Date) {
-    const match: Record<string, unknown> = { status: 'COMPLETED' };
+    const match: Record<string, unknown> = {
+      status: 'COMPLETED',
+      paymentMethod: { $ne: 'CARE_OF' },
+    };
     if (startDate || endDate) {
       const dateQuery: Record<string, Date> = {};
       if (startDate) dateQuery.$gte = startDate;
@@ -233,6 +261,7 @@ export class BillRepository
       {
         $match: {
           status: 'COMPLETED',
+          paymentMethod: { $ne: 'CARE_OF' },
           createdAt: { $gte: startDate, $lte: endDate },
         },
       },

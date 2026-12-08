@@ -199,21 +199,23 @@ export async function exportSalesToExcel({
 
     const billCost = b.totalCost ?? 0;
     const billProfit = b.totalProfit ?? 0;
+    const isRealizedPaid = b.status === 'COMPLETED' && b.paymentMethod !== 'CARE_OF';
 
-    if (b.status === 'COMPLETED') {
+    if (isRealizedPaid) {
       sumCash += b.paymentBreakdown.cashAmount || 0;
       sumUpi += b.paymentBreakdown.upiAmount || 0;
-      sumCareOf += b.paymentBreakdown.careOfAmount || 0;
       sumDiscount += b.billDiscount || 0;
       sumTotal += b.grandTotal || 0;
       sumCost += billCost;
       sumProfit += billProfit;
+    } else if (b.status === 'COMPLETED') {
+      sumCareOf += b.paymentBreakdown.careOfAmount || b.grandTotal || 0;
     }
 
     const values: Array<string | number> = [
       b.billNumber,
       formatDateTime(b.createdAt),
-      b.status,
+      b.paymentMethod === 'CARE_OF' && b.status === 'COMPLETED' ? 'CARE_OF_PENDING' : b.status,
       b.customerName || 'Walk-in',
       itemsText,
       formatModeLabel(b),
@@ -222,9 +224,9 @@ export async function exportSalesToExcel({
       b.paymentBreakdown.upiAmount || 0,
       b.paymentBreakdown.careOfAmount || 0,
       b.billDiscount || 0,
-      b.grandTotal || 0,
-      billCost,
-      b.status === 'VOIDED' ? 0 : billProfit,
+      isRealizedPaid ? b.grandTotal || 0 : 0,
+      isRealizedPaid ? billCost : 0,
+      isRealizedPaid ? billProfit : 0,
       b.createdByName,
       b.notes || '',
     ];
@@ -516,22 +518,29 @@ export async function exportSalesToPdf({
         'By',
       ],
     ],
-    body: bills.map((b) => [
-      b.status === 'VOIDED' ? `${b.billNumber} (VOID)` : b.billNumber,
-      formatDateTime(b.createdAt),
-      b.customerName || 'Walk-in',
-      b.items.map((it) => `${it.productName} (${it.variantLabel}) x${it.quantity}`).join(', '),
-      formatModeLabel(b),
-      b.paymentBreakdown.upiId || '-',
-      b.paymentBreakdown.cashAmount > 0 ? formatPdfRs(b.paymentBreakdown.cashAmount) : '-',
-      b.paymentBreakdown.upiAmount > 0 ? formatPdfRs(b.paymentBreakdown.upiAmount) : '-',
-      (b.paymentBreakdown.careOfAmount ?? 0) > 0
-        ? formatPdfRs(b.paymentBreakdown.careOfAmount)
-        : '-',
-      formatPdfRs(b.grandTotal),
-      b.status === 'VOIDED' ? '-' : formatPdfRs(b.totalProfit ?? 0),
-      b.createdByName,
-    ]),
+    body: bills.map((b) => {
+      const isRealizedPaid = b.status === 'COMPLETED' && b.paymentMethod !== 'CARE_OF';
+      return [
+        b.status === 'VOIDED'
+          ? `${b.billNumber} (VOID)`
+          : b.paymentMethod === 'CARE_OF'
+            ? `${b.billNumber} (C/O)`
+            : b.billNumber,
+        formatDateTime(b.createdAt),
+        b.customerName || 'Walk-in',
+        b.items.map((it) => `${it.productName} (${it.variantLabel}) x${it.quantity}`).join(', '),
+        formatModeLabel(b),
+        b.paymentBreakdown.upiId || '-',
+        b.paymentBreakdown.cashAmount > 0 ? formatPdfRs(b.paymentBreakdown.cashAmount) : '-',
+        b.paymentBreakdown.upiAmount > 0 ? formatPdfRs(b.paymentBreakdown.upiAmount) : '-',
+        (b.paymentBreakdown.careOfAmount ?? 0) > 0
+          ? formatPdfRs(b.paymentBreakdown.careOfAmount)
+          : '-',
+        isRealizedPaid ? formatPdfRs(b.grandTotal) : 'Pending',
+        isRealizedPaid ? formatPdfRs(b.totalProfit ?? 0) : '-',
+        b.createdByName,
+      ];
+    }),
     foot: [
       [
         'TOTAL (COMPLETED)',
