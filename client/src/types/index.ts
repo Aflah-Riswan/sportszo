@@ -1,4 +1,4 @@
-export type PaymentMethod = 'CASH' | 'UPI' | 'CARE_OF';
+export type PaymentMethod = 'CASH' | 'UPI' | 'SPLIT' | 'CARE_OF';
 export type BillStatus = 'COMPLETED' | 'VOIDED';
 export type PrintFormat = 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
 
@@ -115,7 +115,7 @@ export interface Bill {
   careOfOwnerId?: string;
   careOfOwnerName?: string;
   isCareOfSettled?: boolean;
-  settledMethod?: 'CASH' | 'UPI';
+  settledMethod?: 'CASH' | 'UPI' | 'SPLIT';
   settledAt?: string;
   settledByName?: string;
   customerName?: string;

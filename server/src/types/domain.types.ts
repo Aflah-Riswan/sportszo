@@ -1,4 +1,4 @@
-export type PaymentMethod = 'CASH' | 'UPI' | 'CARE_OF';
+export type PaymentMethod = 'CASH' | 'UPI' | 'CARE_OF' | 'SPLIT';
 
 export type BillStatus = 'COMPLETED' | 'VOIDED';
 
@@ -46,6 +46,9 @@ export interface IProduct {
   isCustomService: boolean;
   hasVariants: boolean;
   isActive: boolean;
+  deletedAt?: Date;
+  deletedBy?: string;
+  deletedByName?: string;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -72,6 +75,9 @@ export interface IProductVariant {
   damagedQty?: number;
   lowStockThreshold: number;
   isActive: boolean;
+  deletedAt?: Date;
+  deletedBy?: string;
+  deletedByName?: string;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -135,7 +141,7 @@ export interface IBill {
   careOfOwnerId?: string;
   careOfOwnerName?: string;
   isCareOfSettled?: boolean;
-  settledMethod?: 'CASH' | 'UPI';
+  settledMethod?: 'CASH' | 'UPI' | 'SPLIT';
   settledAt?: Date;
   settledByName?: string;
   customerName?: string;

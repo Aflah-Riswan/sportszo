@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ArrowUpDown, Edit3, History, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpDown, Edit3, History, Plus, Trash2, X } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory.service';
 import { Product, ProductVariant, StockMovement } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/format';
@@ -47,6 +47,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
 
   const [historyVariant, setHistoryVariant] = useState<ProductVariant | null>(null);
   const [historyItems, setHistoryItems] = useState<StockMovement[]>([]);
+  const [deletingVariant, setDeletingVariant] = useState<ProductVariant | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,6 +174,21 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
     setHistoryVariant(variant);
     const logs = await inventoryApi.getStockHistory(variant._id);
     setHistoryItems(logs);
+  };
+
+  const handleConfirmDeleteVariant = async () => {
+    if (!deletingVariant) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await inventoryApi.deleteVariant(deletingVariant._id);
+      setDeletingVariant(null);
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove variant');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -660,10 +676,47 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                   >
                     <History className="w-4 h-4" />
                   </button>
+
+                  {product.variants.length > 1 && (
+                    <button
+                      onClick={() => setDeletingVariant(v)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600"
+                      title="Delete Variant"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
           </div>
+
+          {deletingVariant && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-rose-900">
+                Remove variant <strong>{deletingVariant.variantLabel}</strong> from the app?
+                Historical bills remain in the database.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeletingVariant(null)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleConfirmDeleteVariant}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                >
+                  {busy ? 'Removing...' : 'Confirm Remove'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {historyVariant && (
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">

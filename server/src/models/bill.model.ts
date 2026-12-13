@@ -80,7 +80,7 @@ const billSchema = new Schema<BillDocument>(
     careOfOwnerId: { type: Schema.Types.ObjectId, ref: 'Owner' },
     careOfOwnerName: { type: String, trim: true },
     isCareOfSettled: { type: Boolean, default: false },
-    settledMethod: { type: String, enum: ['CASH', 'UPI'] },
+    settledMethod: { type: String, enum: ['CASH', 'UPI', 'SPLIT'] },
     settledAt: { type: Date },
     settledByName: { type: String, trim: true },
     customerName: { type: String, trim: true },

@@ -81,18 +81,26 @@ export class BillRepository
     return doc ? this.toDomain(doc) : null;
   }
 
-  async getNextBillSequence(datePrefix: string): Promise<number> {
-    const regex = new RegExp(`^${datePrefix}-`);
-    const latest = await this.model
-      .findOne({ billNumber: regex })
-      .sort({ billNumber: -1 })
-      .select('billNumber')
-      .lean();
+  async getNextBillSequence(_datePrefix?: string): Promise<number> {
+    const [totalCount, shortBills] = await Promise.all([
+      this.model.countDocuments({}),
+      this.model.find({ billNumber: /^INV-\d+$/ }).select('billNumber').lean(),
+    ]);
 
-    if (!latest) return 1;
-    const parts = latest.billNumber.split('-');
-    const lastSeq = Number(parts[parts.length - 1]);
-    return Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+    let maxSeq = totalCount;
+    for (const doc of shortBills) {
+      const parts = doc.billNumber.split('-');
+      const n = Number(parts[parts.length - 1]);
+      if (Number.isFinite(n) && n > maxSeq) {
+        maxSeq = n;
+      }
+    }
+
+    let candidate = maxSeq + 1;
+    while (await this.model.exists({ billNumber: `INV-${String(candidate).padStart(4, '0')}` })) {
+      candidate++;
+    }
+    return candidate;
   }
 
   async getPaymentSummary(

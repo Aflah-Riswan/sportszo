@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, QrCode, UserCheck, X } from 'lucide-react';
+import { Banknote, CheckCircle2, QrCode, Split, UserCheck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -22,6 +22,7 @@ const PAYMENT_MODES: Array<{
 }> = [
   { id: 'CASH', label: 'Hand Cash', sub: 'Paid now', icon: Banknote },
   { id: 'UPI', label: 'QR Code', sub: 'Paid now', icon: QrCode },
+  { id: 'SPLIT', label: 'Cash + GPay', sub: 'Split pay', icon: Split },
   { id: 'CARE_OF', label: 'Care Of', sub: 'Pay later', icon: UserCheck },
 ];
 
@@ -34,6 +35,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const { items, billDiscount, grandTotal, clearCart } = useCart();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [splitCash, setSplitCash] = useState('');
+  const [splitUpi, setSplitUpi] = useState('');
   const [careOfName, setCareOfName] = useState('');
   const [upiId, setUpiId] = useState('');
   const [referenceId, setReferenceId] = useState('');
@@ -47,6 +50,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (isOpen) {
       setError(null);
       setPaymentMethod('CASH');
+      const halfCash = Math.floor(grandTotal / 2);
+      setSplitCash(grandTotal > 0 ? String(halfCash) : '0');
+      setSplitUpi(grandTotal > 0 ? String(Math.round((grandTotal - halfCash) * 100) / 100) : '0');
       setCareOfName('');
       setUpiId(settings?.upiId || '');
       setReferenceId('');
@@ -58,7 +64,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   if (!isOpen) return null;
 
-  const showQrCode = paymentMethod === 'UPI' && Boolean(settings?.upiId);
+  const splitCashNum = Math.round((Number(splitCash) || 0) * 100) / 100;
+  const splitUpiNum = Math.round((Number(splitUpi) || 0) * 100) / 100;
+  const qrAmount = paymentMethod === 'SPLIT' ? splitUpiNum : grandTotal;
+  const showQrCode =
+    (paymentMethod === 'UPI' || (paymentMethod === 'SPLIT' && splitUpiNum > 0)) &&
+    Boolean(settings?.upiId);
+
+  const handleSplitCashChange = (val: string) => {
+    setSplitCash(val);
+    const num = Number(val);
+    if (!Number.isNaN(num) && num >= 0 && num <= grandTotal) {
+      setSplitUpi(String(Math.round((grandTotal - num) * 100) / 100));
+    }
+  };
+
+  const handleSplitUpiChange = (val: string) => {
+    setSplitUpi(val);
+    const num = Number(val);
+    if (!Number.isNaN(num) && num >= 0 && num <= grandTotal) {
+      setSplitCash(String(Math.round((grandTotal - num) * 100) / 100));
+    }
+  };
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +94,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (paymentMethod === 'CARE_OF' && !careOfName.trim()) {
       setError('Please enter the Care Of name.');
       return;
+    }
+
+    if (paymentMethod === 'SPLIT') {
+      if (splitCashNum <= 0 || splitUpiNum <= 0) {
+        setError('For split payment, both Hand Cash and GPay/QR amounts must be greater than 0.');
+        return;
+      }
+      if (Math.abs(splitCashNum + splitUpiNum - grandTotal) > 0.01) {
+        setError(
+          `Split amounts (${formatINR(splitCashNum + splitUpiNum)}) must equal Grand Total (${formatINR(grandTotal)}).`
+        );
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -100,12 +140,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   upiId: upiId.trim() || undefined,
                   referenceId: referenceId.trim() || undefined,
                 }
-              : {
-                  cashAmount: 0,
-                  upiAmount: 0,
-                  bankAmount: 0,
-                  careOfAmount: grandTotal,
-                },
+              : paymentMethod === 'SPLIT'
+                ? {
+                    cashAmount: splitCashNum,
+                    upiAmount: splitUpiNum,
+                    bankAmount: 0,
+                    careOfAmount: 0,
+                    upiId: upiId.trim() || undefined,
+                    referenceId: referenceId.trim() || undefined,
+                  }
+                : {
+                    cashAmount: 0,
+                    upiAmount: 0,
+                    bankAmount: 0,
+                    careOfAmount: grandTotal,
+                  },
         ...(paymentMethod === 'CARE_OF'
           ? { careOfOwnerName: careOfName.trim() }
           : {}),
@@ -148,7 +197,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <label className="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">
               Payment Mode
             </label>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {PAYMENT_MODES.map(({ id, label, sub, icon: Icon }) => (
                 <button
                   key={id}
@@ -169,6 +218,45 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               ))}
             </div>
           </div>
+
+          {paymentMethod === 'SPLIT' && (
+            <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-3">
+              <div className="flex items-center justify-between text-xs font-extrabold text-indigo-900">
+                <span>Split Payment (Hand Cash + GPay / QR)</span>
+                <span>Total: {formatINR(grandTotal)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-teal-800 mb-1">
+                    Hand Cash (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={splitCash}
+                    onChange={(e) => handleSplitCashChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-teal-300 bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-violet-800 mb-1">
+                    GPay / QR (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={splitUpi}
+                    onChange={(e) => handleSplitUpiChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-violet-300 bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {paymentMethod === 'CARE_OF' && (
             <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2">
@@ -197,7 +285,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   value={buildUpiPaymentUri({
                     upiId: settings.upiId,
                     payeeName: settings.upiPayeeName || settings.shopName,
-                    amount: grandTotal,
+                    amount: qrAmount,
                   })}
                   size={120}
                 />
@@ -205,14 +293,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="text-center sm:text-left">
                 <p className="text-xs font-bold uppercase text-indigo-800">Scan QR Code to Pay</p>
                 <p className="text-lg font-extrabold text-slate-900 mt-0.5">
-                  {formatINR(grandTotal)}
+                  {formatINR(qrAmount)}
                 </p>
                 <p className="text-xs text-slate-600 font-mono mt-1">{settings.upiId}</p>
               </div>
             </div>
           )}
 
-          {paymentMethod === 'UPI' && (
+          {(paymentMethod === 'UPI' || paymentMethod === 'SPLIT') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

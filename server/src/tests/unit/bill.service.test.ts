@@ -388,4 +388,37 @@ describe('BillService', () => {
     expect(stockStore['var-1'].damagedQty).toBe(1);
     expect(updated.customerReturns).toHaveLength(1);
   });
+
+  it('supports SPLIT payment (Hand Cash + GPay/UPI) and short global invoice numbers', async () => {
+    const { billRepo, variantRepo, stockMovementRepo, settingsRepo } = createMocks();
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo, settingsRepo);
+
+    const bill = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Sports Socks',
+            variantLabel: 'M / White',
+            quantity: 1,
+            unitPrice: 150,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'SPLIT',
+        paymentBreakdown: { cashAmount: 100, upiAmount: 50, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(bill.billNumber).toBe('INV-0001');
+    expect(bill.paymentMethod).toBe('SPLIT');
+    expect(bill.paymentBreakdown.cashAmount).toBe(100);
+    expect(bill.paymentBreakdown.upiAmount).toBe(50);
+    expect(bill.paymentBreakdown.upiId).toBe('sportszo@okaxis');
+  });
 });

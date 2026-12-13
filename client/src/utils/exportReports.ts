@@ -22,6 +22,7 @@ function formatPdfRs(amount: number): string {
 function formatModeLabel(bill: Bill): string {
   if (bill.paymentMethod === 'CASH') return 'Hand Cash';
   if (bill.paymentMethod === 'UPI') return 'QR Code';
+  if (bill.paymentMethod === 'SPLIT') return 'Split (Cash + GPay)';
   if (bill.paymentMethod === 'CARE_OF') {
     return bill.careOfOwnerName ? `Care Of (${bill.careOfOwnerName})` : 'Care Of (Pay Later)';
   }

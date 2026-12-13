@@ -22,7 +22,6 @@ import {
 } from '../types/repository.types';
 import { IBillService } from '../types/service.types';
 import { BadRequestError, NotFoundError } from '../utils/appError';
-import { formatBillDatePrefix } from '../utils/codeGenerator';
 
 function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
@@ -55,6 +54,28 @@ export class BillService implements IBillService {
       return {
         cashAmount: 0,
         upiAmount: grandTotal,
+        bankAmount: 0,
+        careOfAmount: 0,
+        upiId: raw.upiId?.trim() || defaultUpiId || undefined,
+        referenceId: raw.referenceId,
+      };
+    }
+    if (method === 'SPLIT') {
+      const cashAmt = roundMoney(Math.max(0, raw.cashAmount ?? 0));
+      const upiAmt = roundMoney(Math.max(0, raw.upiAmount ?? 0));
+      if (cashAmt <= 0 || upiAmt <= 0) {
+        throw new BadRequestError(
+          'Split payment requires both Hand Cash and GPay/QR amounts greater than 0'
+        );
+      }
+      if (Math.abs(cashAmt + upiAmt - grandTotal) > 0.05) {
+        throw new BadRequestError(
+          `Split amounts (Cash ₹${cashAmt} + GPay ₹${upiAmt}) must equal bill total ₹${grandTotal}`
+        );
+      }
+      return {
+        cashAmount: cashAmt,
+        upiAmount: roundMoney(grandTotal - cashAmt),
         bankAmount: 0,
         careOfAmount: 0,
         upiId: raw.upiId?.trim() || defaultUpiId || undefined,
@@ -147,7 +168,9 @@ export class BillService implements IBillService {
       const totalProfit = roundMoney(grandTotal - totalCost);
 
       const settings =
-        dto.paymentMethod === 'UPI' && !dto.paymentBreakdown.upiId && this.settingsRepo
+        (dto.paymentMethod === 'UPI' || dto.paymentMethod === 'SPLIT') &&
+        !dto.paymentBreakdown.upiId &&
+        this.settingsRepo
           ? await this.settingsRepo.getSettings()
           : null;
 
@@ -158,9 +181,8 @@ export class BillService implements IBillService {
         settings?.upiId
       );
 
-      const datePrefix = formatBillDatePrefix();
-      const seq = await this.billRepo.getNextBillSequence(datePrefix);
-      const billNumber = `${datePrefix}-${String(seq).padStart(4, '0')}`;
+      const seq = await this.billRepo.getNextBillSequence();
+      const billNumber = `INV-${String(seq).padStart(4, '0')}`;
 
       const bill = await this.billRepo.create({
         billNumber,
@@ -238,10 +260,29 @@ export class BillService implements IBillService {
       throw new BadRequestError('This bill is not an unsettled Care Of bill');
     }
 
+    const needsUpi = dto.settledMethod === 'UPI' || dto.settledMethod === 'SPLIT';
     const settings =
-      dto.settledMethod === 'UPI' && !dto.upiId && this.settingsRepo
+      needsUpi && !dto.upiId && this.settingsRepo
         ? await this.settingsRepo.getSettings()
         : null;
+
+    let cashAmount = 0;
+    let upiAmount = 0;
+    if (dto.settledMethod === 'CASH') {
+      cashAmount = bill.grandTotal;
+    } else if (dto.settledMethod === 'UPI') {
+      upiAmount = bill.grandTotal;
+    } else {
+      const c = roundMoney(Math.max(0, dto.cashAmount ?? 0));
+      const u = roundMoney(Math.max(0, dto.upiAmount ?? 0));
+      if (c <= 0 || u <= 0 || Math.abs(c + u - bill.grandTotal) > 0.05) {
+        throw new BadRequestError(
+          `Split settlement (Cash + GPay) must equal bill total ₹${bill.grandTotal}`
+        );
+      }
+      cashAmount = c;
+      upiAmount = roundMoney(bill.grandTotal - c);
+    }
 
     const updated = await this.billRepo.updateById(id, {
       paymentMethod: dto.settledMethod,
@@ -250,14 +291,13 @@ export class BillService implements IBillService {
       settledAt: new Date(),
       settledByName: ownerName,
       paymentBreakdown: {
-        cashAmount: dto.settledMethod === 'CASH' ? bill.grandTotal : 0,
-        upiAmount: dto.settledMethod === 'UPI' ? bill.grandTotal : 0,
+        cashAmount,
+        upiAmount,
         bankAmount: 0,
         careOfAmount: 0,
-        upiId:
-          dto.settledMethod === 'UPI'
-            ? dto.upiId?.trim() || settings?.upiId || bill.paymentBreakdown.upiId
-            : undefined,
+        upiId: needsUpi
+          ? dto.upiId?.trim() || settings?.upiId || bill.paymentBreakdown.upiId
+          : undefined,
         referenceId: dto.referenceId || bill.paymentBreakdown.referenceId,
       },
     });
@@ -358,6 +398,11 @@ export class BillService implements IBillService {
         nextBreakdown.cashAmount = nextGrandTotal;
       } else if (bill.paymentMethod === 'UPI') {
         nextBreakdown.upiAmount = nextGrandTotal;
+      } else if (bill.paymentMethod === 'SPLIT') {
+        const cashShare = Math.min(nextBreakdown.cashAmount ?? 0, refundAmt);
+        const remRefund = roundMoney(refundAmt - cashShare);
+        nextBreakdown.cashAmount = roundMoney(Math.max(0, (nextBreakdown.cashAmount ?? 0) - cashShare));
+        nextBreakdown.upiAmount = roundMoney(Math.max(0, (nextBreakdown.upiAmount ?? 0) - remRefund));
       } else {
         nextBreakdown.careOfAmount = nextGrandTotal;
       }

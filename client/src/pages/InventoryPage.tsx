@@ -10,6 +10,7 @@ import {
   Layers,
   Plus,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import { CategoryFormModal } from '../components/inventory/CategoryFormModal';
@@ -50,6 +51,8 @@ export const InventoryPage: React.FC = () => {
   const [showScanner, setShowScanner] = useState(false);
   const [scannedVariant, setScannedVariant] = useState<ProductVariant | null>(null);
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -96,8 +99,31 @@ export const InventoryPage: React.FC = () => {
 
   useBarcodeKeyboard(
     handleBarcodeLookup,
-    !showProductForm && !showCategoryForm && !managingProduct && !showScanner && !unknownBarcode
+    !showProductForm &&
+      !showCategoryForm &&
+      !managingProduct &&
+      !showScanner &&
+      !unknownBarcode &&
+      !deletingProduct
   );
+
+  const handleConfirmDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    setDeleteBusy(true);
+    try {
+      await inventoryApi.deleteProduct(deletingProduct._id);
+      const removedName = deletingProduct.name;
+      setDeletingProduct(null);
+      setViewingProduct((prev) => (prev?._id === deletingProduct._id ? null : prev));
+      setManagingProduct((prev) => (prev?._id === deletingProduct._id ? null : prev));
+      await loadData();
+      setToast(`Removed "${removedName}" from inventory`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Failed to remove product');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const visibleProducts = lowStockOnly
     ? products.filter(
@@ -319,6 +345,13 @@ export const InventoryPage: React.FC = () => {
                       <Layers className="w-4 h-4" />
                       <span>Variants ({product.variants.length})</span>
                     </button>
+                    <button
+                      onClick={() => setDeletingProduct(product)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600"
+                      title="Delete Product from App"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 
@@ -402,7 +435,44 @@ export const InventoryPage: React.FC = () => {
           setShowProductForm(true);
         }}
         onManageVariants={(p) => setManagingProduct(p)}
+        onDelete={(p) => {
+          setViewingProduct(null);
+          setDeletingProduct(p);
+        }}
       />
+
+      {deletingProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4 border border-slate-200">
+            <h3 className="font-extrabold text-lg text-slate-900">
+              Delete {deletingProduct.name}?
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This will remove <strong>{deletingProduct.name}</strong> and all of its variants from
+              Inventory and POS search. Past bills and sales history stay safely stored in the
+              database.
+            </p>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeletingProduct(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={handleConfirmDeleteProduct}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold"
+              >
+                {deleteBusy ? 'Removing...' : 'Delete Product'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <CameraScannerModal
         isOpen={showScanner}

@@ -45,10 +45,12 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
       ? { label: 'Hand Cash', cls: 'bg-teal-100 text-teal-800' }
       : bill.paymentMethod === 'UPI'
         ? { label: 'QR Code', cls: 'bg-violet-100 text-violet-800' }
-        : {
-            label: `Care Of (${bill.careOfOwnerName || 'Pay Later'})`,
-            cls: 'bg-amber-100 text-amber-900',
-          };
+        : bill.paymentMethod === 'SPLIT'
+          ? { label: 'Split (Cash + GPay)', cls: 'bg-indigo-100 text-indigo-800' }
+          : {
+              label: `Care Of (${bill.careOfOwnerName || 'Pay Later'})`,
+              cls: 'bg-amber-100 text-amber-900',
+            };
 
   const openReturnForm = (idx: number) => {
     const item = bill.items[idx];
@@ -149,10 +151,29 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
               )}
               {bill.isCareOfSettled && bill.settledAt && (
                 <p className="text-xs text-emerald-700 font-semibold">
-                  Settled via {bill.settledMethod === 'CASH' ? 'Hand Cash' : 'QR Code'} on{' '}
-                  {formatDateTime(bill.settledAt)}
+                  Settled via{' '}
+                  {bill.settledMethod === 'CASH'
+                    ? 'Hand Cash'
+                    : bill.settledMethod === 'SPLIT'
+                      ? 'Split (Cash + GPay)'
+                      : 'QR Code'}{' '}
+                  on {formatDateTime(bill.settledAt)}
                   {bill.settledByName ? ` by ${bill.settledByName}` : ''}
                 </p>
+              )}
+              {(bill.paymentBreakdown.cashAmount > 0 || bill.paymentBreakdown.upiAmount > 0) && (
+                <div className="flex flex-wrap gap-2 pt-0.5 text-[11px] font-semibold text-slate-700">
+                  {bill.paymentBreakdown.cashAmount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+                      Cash: {formatINR(bill.paymentBreakdown.cashAmount)}
+                    </span>
+                  )}
+                  {bill.paymentBreakdown.upiAmount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-800 border border-violet-200">
+                      GPay / QR: {formatINR(bill.paymentBreakdown.upiAmount)}
+                    </span>
+                  )}
+                </div>
               )}
               {bill.paymentBreakdown.upiId && (
                 <p className="text-xs font-mono text-violet-800 bg-violet-100/70 px-2 py-0.5 rounded-md inline-flex items-center gap-1">

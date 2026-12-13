@@ -120,6 +120,20 @@ export class ProductService implements IProductService {
     return updated;
   }
 
+  async softDeleteProduct(id: string, ownerId: string, ownerName: string): Promise<void> {
+    const existing = await this.productRepo.findById(id);
+    if (!existing) throw new NotFoundError('Product not found');
+    await Promise.all([
+      this.productRepo.updateById(id, {
+        isActive: false,
+        deletedAt: new Date(),
+        deletedBy: ownerId,
+        deletedByName: ownerName,
+      }),
+      this.variantRepo.deactivateByProductId(id),
+    ]);
+  }
+
   async quickRegisterByBarcode(
     dto: QuickRegisterBarcodeDto,
     ownerId: string,

@@ -1,9 +1,12 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { IProduct } from '../types/domain.types';
 
-export interface ProductDocument extends Omit<IProduct, '_id' | 'categoryId' | 'createdBy'>, Document {
+export interface ProductDocument
+  extends Omit<IProduct, '_id' | 'categoryId' | 'createdBy' | 'deletedBy'>,
+    Document {
   categoryId: Types.ObjectId;
   createdBy: Types.ObjectId;
+  deletedBy?: Types.ObjectId;
 }
 
 const productSchema = new Schema<ProductDocument>(
@@ -16,6 +19,9 @@ const productSchema = new Schema<ProductDocument>(
     isCustomService: { type: Boolean, default: false },
     hasVariants: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
+    deletedAt: { type: Date },
+    deletedBy: { type: Schema.Types.ObjectId, ref: 'Owner' },
+    deletedByName: { type: String, trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'Owner', required: true },
   },
   { timestamps: true }

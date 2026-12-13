@@ -138,7 +138,7 @@ export class ProductRepository
     if (!product) return null;
 
     const [variants, category] = await Promise.all([
-      VariantModel.find({ productId: product._id }).sort({ variantLabel: 1 }).lean(),
+      VariantModel.find({ productId: product._id, isActive: true }).sort({ variantLabel: 1 }).lean(),
       CategoryModel.findById(product.categoryId).lean(),
     ]);
 
@@ -156,6 +156,7 @@ export class ProductRepository
       .findOne({
         name: new RegExp(`^${name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
         categoryId,
+        isActive: true,
       })
       .lean();
     return doc ? this.toDomain(doc) : null;

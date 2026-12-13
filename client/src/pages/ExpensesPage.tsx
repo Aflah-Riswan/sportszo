@@ -89,7 +89,6 @@ export const ExpensesPage: React.FC = () => {
   const [filterMode, setFilterMode] = useState<'CASH' | 'UPI' | ''>('');
   const [filterSupplier, setFilterSupplier] = useState('');
   const [filterPayStatus, setFilterPayStatus] = useState<'PAID' | 'PENDING' | ''>('');
-  const [includeDeleted, setIncludeDeleted] = useState(false);
   const [hideAllDetails, setHideAllDetails] = useState(false);
   const [cardDetailOverrides, setCardDetailOverrides] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
@@ -139,7 +138,7 @@ export const ExpensesPage: React.FC = () => {
           paymentMethod: filterMode,
           supplierName: filterSupplier || undefined,
           paymentStatus: filterPayStatus,
-          includeDeleted,
+          includeDeleted: false,
           search: debouncedSearch || undefined,
           limit: 120,
         }),
@@ -155,7 +154,7 @@ export const ExpensesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filterCat, filterMode, filterSupplier, filterPayStatus, includeDeleted, debouncedSearch]);
+  }, [filterCat, filterMode, filterSupplier, filterPayStatus, debouncedSearch]);
 
   useEffect(() => {
     loadExpenses();
@@ -614,16 +613,6 @@ export const ExpensesPage: React.FC = () => {
           <option value="CASH">Hand Cash</option>
           <option value="UPI">QR Code</option>
         </select>
-
-        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer px-2 py-1.5 max-sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={includeDeleted}
-            onChange={(e) => setIncludeDeleted(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-600"
-          />
-          <span>Show marked deleted</span>
-        </label>
       </div>
 
       {/* Purchase List */}

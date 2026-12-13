@@ -7,6 +7,7 @@ import {
   History,
   Layers,
   Package,
+  Trash2,
   X,
 } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory.service';
@@ -18,6 +19,7 @@ interface ProductDetailsModalProps {
   onClose: () => void;
   onEdit: (product: Product) => void;
   onManageVariants: (product: Product) => void;
+  onDelete?: (product: Product) => void;
 }
 
 export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
@@ -25,6 +27,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   onClose,
   onEdit,
   onManageVariants,
+  onDelete,
 }) => {
   const [detailProduct, setDetailProduct] = useState<Product | null>(product);
   const [movements, setMovements] = useState<StockMovement[]>([]);
@@ -292,12 +295,23 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+            >
+              Close
+            </button>
+            {onDelete && (
+              <button
+                onClick={() => onDelete(detailProduct)}
+                className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => {

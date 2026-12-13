@@ -24,6 +24,7 @@ export function createVariantRoutes(controller: VariantController): Router {
     validateRequest(updateVariantSchema),
     controller.update
   );
+  router.delete('/:id', validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
   router.post(
     '/:id/adjust-stock',
     validateRequest(objectIdParamSchema, 'params'),

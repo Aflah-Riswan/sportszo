@@ -96,7 +96,6 @@ export const ShopExpensesPage: React.FC = () => {
   const [filterMode, setFilterMode] = useState<'CASH' | 'UPI' | ''>('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [includeDeleted, setIncludeDeleted] = useState(false);
   const [hideAllDetails, setHideAllDetails] = useState(false);
   const [cardDetailOverrides, setCardDetailOverrides] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
@@ -129,7 +128,7 @@ export const ShopExpensesPage: React.FC = () => {
         paymentMethod: filterMode,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
-        includeDeleted,
+        includeDeleted: false,
         search: debouncedSearch || undefined,
         limit: 150,
       });
@@ -138,7 +137,7 @@ export const ShopExpensesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filterCat, filterMode, startDate, endDate, includeDeleted, debouncedSearch]);
+  }, [filterCat, filterMode, startDate, endDate, debouncedSearch]);
 
   useEffect(() => {
     loadExpenses();
@@ -416,16 +415,6 @@ export const ShopExpensesPage: React.FC = () => {
           onChange={(e) => setEndDate(e.target.value)}
           className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
         />
-
-        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer px-1 py-1 sm:col-span-2 lg:col-span-6">
-          <input
-            type="checkbox"
-            checked={includeDeleted}
-            onChange={(e) => setIncludeDeleted(e.target.checked)}
-            className="rounded border-slate-300 text-fuchsia-600"
-          />
-          <span>Show marked deleted</span>
-        </label>
       </div>
 
       {/* Expense List */}

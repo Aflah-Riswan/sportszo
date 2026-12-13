@@ -32,20 +32,21 @@
     margin: 4mm;
   }
 
-  body * {
-    visibility: hidden !important;
+  body > *:not(#print-bill-portal) {
+    display: none !important;
   }
 
-  #print-bill-root,
-  #print-bill-root * {
-    visibility: visible !important;
+  #print-bill-portal {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
   }
 
   #print-bill-root {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+    position: static !important;
+    width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;

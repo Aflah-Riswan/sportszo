@@ -29,6 +29,7 @@ export function createProductRoutes(controller: ProductController): Router {
     validateRequest(updateProductSchema),
     controller.update
   );
+  router.delete('/:id', validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
 
   return router;
 }

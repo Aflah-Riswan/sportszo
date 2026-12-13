@@ -67,7 +67,7 @@ export const PosBillingPage: React.FC = () => {
     setBillsLoading(true);
     try {
       const res = await billApi.listBills({
-        includeVoided: true,
+        includeVoided: false,
         limit: 20,
       });
       setRecentBills(res.bills.items);
@@ -376,14 +376,18 @@ export const PosBillingPage: React.FC = () => {
                             ? 'bg-teal-100 text-teal-800'
                             : bill.paymentMethod === 'UPI'
                               ? 'bg-violet-100 text-violet-800'
-                              : 'bg-amber-100 text-amber-900'
+                              : bill.paymentMethod === 'SPLIT'
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : 'bg-amber-100 text-amber-900'
                         }`}
                       >
                         {bill.paymentMethod === 'CASH'
                           ? 'Hand Cash'
                           : bill.paymentMethod === 'UPI'
                             ? 'QR Code'
-                            : `C/O ${bill.careOfOwnerName || bill.createdByName}`}
+                            : bill.paymentMethod === 'SPLIT'
+                              ? `Split (${formatINR(bill.paymentBreakdown.cashAmount)}+${formatINR(bill.paymentBreakdown.upiAmount)})`
+                              : `C/O ${bill.careOfOwnerName || bill.createdByName}`}
                       </span>
                       {bill.status === 'VOIDED' && (
                         <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">

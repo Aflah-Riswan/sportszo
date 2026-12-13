@@ -28,7 +28,7 @@ export const createBillSchema = z
   .object({
     items: z.array(billItemInputSchema).min(1, 'At least one item is required in the bill'),
     billDiscount: z.number().min(0).default(0),
-    paymentMethod: z.enum(['CASH', 'UPI', 'CARE_OF']),
+    paymentMethod: z.enum(['CASH', 'UPI', 'CARE_OF', 'SPLIT']),
     paymentBreakdown: paymentBreakdownSchema,
     careOfOwnerId: z.string().trim().optional(),
     careOfOwnerName: z.string().trim().max(100).optional(),
@@ -42,13 +42,34 @@ export const createBillSchema = z
       message: 'Care Of name is required',
       path: ['careOfOwnerName'],
     }
+  )
+  .refine(
+    (data) =>
+      data.paymentMethod !== 'SPLIT' ||
+      ((data.paymentBreakdown.cashAmount ?? 0) > 0 && (data.paymentBreakdown.upiAmount ?? 0) > 0),
+    {
+      message: 'For Split payment, both Hand Cash and GPay/QR amounts must be greater than 0',
+      path: ['paymentBreakdown'],
+    }
   );
 
-export const settleCareOfSchema = z.object({
-  settledMethod: z.enum(['CASH', 'UPI']),
-  upiId: z.string().trim().max(120).optional(),
-  referenceId: z.string().trim().max(100).optional(),
-});
+export const settleCareOfSchema = z
+  .object({
+    settledMethod: z.enum(['CASH', 'UPI', 'SPLIT']),
+    cashAmount: z.number().min(0).optional(),
+    upiAmount: z.number().min(0).optional(),
+    upiId: z.string().trim().max(120).optional(),
+    referenceId: z.string().trim().max(100).optional(),
+  })
+  .refine(
+    (data) =>
+      data.settledMethod !== 'SPLIT' ||
+      ((data.cashAmount ?? 0) > 0 && (data.upiAmount ?? 0) > 0),
+    {
+      message: 'For Split settlement, both Hand Cash and GPay amounts must be greater than 0',
+      path: ['cashAmount'],
+    }
+  );
 
 export const voidBillSchema = z.object({
   reason: z.string().trim().min(3, 'Void reason is required').max(240),

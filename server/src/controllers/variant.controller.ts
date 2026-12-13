@@ -54,6 +54,11 @@ export class VariantController {
     res.status(200).json({ success: true, data: variant });
   });
 
+  softDelete = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    await this.variantService.softDeleteVariant(String(req.params.id));
+    res.status(200).json({ success: true, message: 'Variant removed from inventory' });
+  });
+
   adjustStock = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const variant = await this.variantService.adjustStock(
       String(req.params.id),

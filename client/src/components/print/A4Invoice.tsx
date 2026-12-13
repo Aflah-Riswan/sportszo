@@ -107,7 +107,9 @@ export const A4Invoice: React.FC<A4InvoiceProps> = ({ bill, settings, size }) =>
               ? 'Hand Cash'
               : bill.paymentMethod === 'UPI'
                 ? 'QR Code'
-                : 'Care Of — Pay Later'}
+                : bill.paymentMethod === 'SPLIT'
+                  ? 'Split (Cash + QR)'
+                  : 'Care Of — Pay Later'}
             )
           </p>
           {bill.paymentBreakdown.cashAmount > 0 && (

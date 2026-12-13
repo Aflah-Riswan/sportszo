@@ -54,6 +54,15 @@ export class ProductController {
     res.status(200).json({ success: true, data: product });
   });
 
+  softDelete = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    await this.productService.softDeleteProduct(
+      String(req.params.id),
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, message: 'Product removed from inventory' });
+  });
+
   quickRegisterBarcode = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const result = await this.productService.quickRegisterByBarcode(
       req.body as QuickRegisterBarcodeDto,

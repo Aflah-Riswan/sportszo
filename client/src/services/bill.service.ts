@@ -42,13 +42,21 @@ export const billApi = {
 
   settleCareOf: (
     id: string,
-    settledMethod: 'CASH' | 'UPI',
+    settledMethod: 'CASH' | 'UPI' | 'SPLIT',
     referenceId?: string,
-    upiId?: string
+    upiId?: string,
+    cashAmount?: number,
+    upiAmount?: number
   ) =>
     apiRequest<Bill>(`/bills/${id}/settle`, {
       method: 'POST',
-      body: JSON.stringify({ settledMethod, referenceId, upiId }),
+      body: JSON.stringify({
+        settledMethod,
+        referenceId,
+        upiId,
+        cashAmount,
+        upiAmount,
+      }),
     }),
 
   recordCustomerReturn: (id: string, dto: RecordCustomerReturnDto) =>

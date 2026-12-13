@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bluetooth, Printer, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Bill, PrintFormat } from '../../types';
@@ -42,6 +43,7 @@ export const PrintBillModal: React.FC<PrintBillModalProps> = ({
   onPrinted,
 }) => {
   const { settings } = useAuth();
+  const isPrintingRef = useRef(false);
   const [format, setFormat] = useState<PrintFormat>(
     settings?.defaultPrintFormat || 'THERMAL_80MM'
   );
@@ -67,11 +69,15 @@ export const PrintBillModal: React.FC<PrintBillModalProps> = ({
   };
 
   const finishAndRedirect = () => {
+    isPrintingRef.current = false;
     onClose();
     onPrinted?.();
   };
 
   const handlePrint = () => {
+    if (isPrintingRef.current) return;
+    isPrintingRef.current = true;
+
     if (isThermalFormat && printEngine === 'RAWBT') {
       const widthMm = format === 'THERMAL_58MM' ? 58 : 80;
       const escpos = buildEscPosReceipt(bill, settings, widthMm);
@@ -88,8 +94,23 @@ export const PrintBillModal: React.FC<PrintBillModalProps> = ({
     window.print();
   };
 
+  const renderReceiptContent = () => (
+    <>
+      {format === 'THERMAL_80MM' && (
+        <ThermalReceipt bill={bill} settings={settings} widthMm={80} />
+      )}
+      {format === 'THERMAL_58MM' && (
+        <ThermalReceipt bill={bill} settings={settings} widthMm={58} />
+      )}
+      {(format === 'A4' || format === 'A5') && (
+        <A4Invoice bill={bill} settings={settings} size={format} />
+      )}
+    </>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <>
+      <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto no-print">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh]">
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-2">
@@ -162,19 +183,18 @@ export const PrintBillModal: React.FC<PrintBillModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100">
-          <div id="print-bill-root">
-            {format === 'THERMAL_80MM' && (
-              <ThermalReceipt bill={bill} settings={settings} widthMm={80} />
-            )}
-            {format === 'THERMAL_58MM' && (
-              <ThermalReceipt bill={bill} settings={settings} widthMm={58} />
-            )}
-            {(format === 'A4' || format === 'A5') && (
-              <A4Invoice bill={bill} settings={settings} size={format} />
-            )}
-          </div>
+          {renderReceiptContent()}
         </div>
       </div>
     </div>
+
+    {typeof document !== 'undefined' &&
+      createPortal(
+        <div id="print-bill-portal" className="hidden print:block">
+          <div id="print-bill-root">{renderReceiptContent()}</div>
+        </div>,
+        document.body
+      )}
+  </>
   );
 };

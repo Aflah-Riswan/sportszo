@@ -107,7 +107,9 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
               ? 'Hand Cash'
               : bill.paymentMethod === 'UPI'
                 ? 'QR Code'
-                : 'Care Of (Pay Later)'}
+                : bill.paymentMethod === 'SPLIT'
+                  ? 'Split (Cash + QR)'
+                  : 'Care Of (Pay Later)'}
           </span>
         </div>
         {bill.paymentBreakdown.cashAmount > 0 && (

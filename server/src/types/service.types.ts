@@ -78,6 +78,7 @@ export interface IProductService {
   listSuppliers(): Promise<string[]>;
   createProduct(dto: CreateProductDto, ownerId: string): Promise<IProductWithVariants>;
   updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct>;
+  softDeleteProduct(id: string, ownerId: string, ownerName: string): Promise<void>;
   quickRegisterByBarcode(
     dto: QuickRegisterBarcodeDto,
     ownerId: string,
@@ -91,6 +92,7 @@ export interface IVariantService {
   getLowStockVariants(limit?: number): Promise<IVariantWithProduct[]>;
   createVariant(dto: CreateVariantDto, ownerId: string, ownerName: string): Promise<IProductVariant>;
   updateVariant(id: string, dto: UpdateVariantDto): Promise<IProductVariant>;
+  softDeleteVariant(id: string): Promise<void>;
   adjustStock(
     id: string,
     dto: AdjustStockDto,

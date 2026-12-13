@@ -54,6 +54,7 @@ export class VariantRepository
         _id: String(p._id),
         categoryId: String(p.categoryId),
         createdBy: String(p.createdBy),
+        deletedBy: p.deletedBy ? String(p.deletedBy) : undefined,
         categoryName: categoryMap.get(String(p.categoryId)),
       });
     }
@@ -68,7 +69,8 @@ export class VariantRepository
     const doc = await this.model.findOne({ barcode: barcode.trim(), isActive: true }).lean();
     if (!doc) return null;
     const [enriched] = await this.attachProducts([this.toDomain(doc)]);
-    return enriched ?? null;
+    if (!enriched?.product || !enriched.product.isActive) return null;
+    return enriched;
   }
 
   async findBySku(sku: string): Promise<IProductVariant | null> {
@@ -88,9 +90,10 @@ export class VariantRepository
         $expr: { $lte: ['$stockQty', '$lowStockThreshold'] },
       })
       .sort({ stockQty: 1 })
-      .limit(limit)
+      .limit(limit * 2)
       .lean();
-    return this.attachProducts(docs.map((d) => this.toDomain(d)));
+    const enriched = await this.attachProducts(docs.map((d) => this.toDomain(d)));
+    return enriched.filter((v) => v.product && v.product.isActive).slice(0, limit);
   }
 
   async findDamagedVariants(limit = 50): Promise<IVariantWithProduct[]> {
@@ -100,9 +103,14 @@ export class VariantRepository
         damagedQty: { $gt: 0 },
       })
       .sort({ damagedQty: -1, updatedAt: -1 })
-      .limit(limit)
+      .limit(limit * 2)
       .lean();
-    return this.attachProducts(docs.map((d) => this.toDomain(d)));
+    const enriched = await this.attachProducts(docs.map((d) => this.toDomain(d)));
+    return enriched.filter((v) => v.product && v.product.isActive).slice(0, limit);
+  }
+
+  async deactivateByProductId(productId: string): Promise<void> {
+    await this.model.updateMany({ productId }, { $set: { isActive: false } });
   }
 
   async adjustStockAtomic(id: string, quantityDelta: number): Promise<IProductVariant | null> {

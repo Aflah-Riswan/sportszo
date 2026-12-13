@@ -121,6 +121,15 @@ export class VariantService implements IVariantService {
     return updated;
   }
 
+  async softDeleteVariant(id: string): Promise<void> {
+    const existing = await this.variantRepo.findById(id);
+    if (!existing || !existing.isActive) {
+      throw new NotFoundError('Variant not found');
+    }
+
+    await this.variantRepo.updateById(id, { isActive: false });
+  }
+
   async adjustStock(
     id: string,
     dto: AdjustStockDto,

@@ -29,6 +29,7 @@ const PAYMENT_FILTERS: Array<{ value: '' | PaymentMethod; label: string }> = [
   { value: '', label: 'All Funds' },
   { value: 'CASH', label: 'Hand Cash' },
   { value: 'UPI', label: 'QR Code' },
+  { value: 'SPLIT', label: 'Split (Cash + GPay)' },
   { value: 'CARE_OF', label: 'Care Of (Pay Later)' },
 ];
 
@@ -58,7 +59,6 @@ export const TransactionsPage: React.FC = () => {
   const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
-  const [includeVoided, setIncludeVoided] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
@@ -80,7 +80,7 @@ export const TransactionsPage: React.FC = () => {
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         search: debouncedSearch || undefined,
-        includeVoided,
+        includeVoided: false,
         limit: 200,
       });
       setBills(res.bills.items);
@@ -88,7 +88,7 @@ export const TransactionsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [paymentFilter, ownerFilter, startDate, endDate, debouncedSearch, includeVoided]);
+  }, [paymentFilter, ownerFilter, startDate, endDate, debouncedSearch]);
 
   useEffect(() => {
     loadTransactions();
@@ -339,16 +339,6 @@ export const TransactionsPage: React.FC = () => {
             className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm w-full min-w-0"
           />
         </div>
-
-        <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={includeVoided}
-            onChange={(e) => setIncludeVoided(e.target.checked)}
-            className="rounded text-indigo-600"
-          />
-          <span>Show voided bills</span>
-        </label>
       </div>
 
       {/* Transactions List */}
@@ -387,14 +377,18 @@ export const TransactionsPage: React.FC = () => {
                         ? 'bg-teal-100 text-teal-800'
                         : bill.paymentMethod === 'UPI'
                           ? 'bg-violet-100 text-violet-800'
-                          : 'bg-amber-100 text-amber-900'
+                          : bill.paymentMethod === 'SPLIT'
+                            ? 'bg-indigo-100 text-indigo-800'
+                            : 'bg-amber-100 text-amber-900'
                     }`}
                   >
                     {bill.paymentMethod === 'CASH'
                       ? 'Hand Cash'
                       : bill.paymentMethod === 'UPI'
                         ? 'QR Code'
-                        : `Care Of (${bill.careOfOwnerName || bill.createdByName})`}
+                        : bill.paymentMethod === 'SPLIT'
+                          ? `Split (${formatINR(bill.paymentBreakdown.cashAmount)} Cash + ${formatINR(bill.paymentBreakdown.upiAmount)} GPay)`
+                          : `Care Of (${bill.careOfOwnerName || bill.createdByName})`}
                   </span>
                   {bill.isCareOfSettled && bill.careOfOwnerName && (
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">

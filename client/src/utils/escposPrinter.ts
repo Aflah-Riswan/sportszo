@@ -199,7 +199,9 @@ export function buildEscPosReceipt(
       ? 'Hand Cash'
       : bill.paymentMethod === 'UPI'
         ? 'QR Code'
-        : `Care Of (${bill.careOfOwnerName || bill.createdByName})`;
+        : bill.paymentMethod === 'SPLIT'
+          ? 'Split (Cash+QR)'
+          : `Care Of (${bill.careOfOwnerName || bill.createdByName})`;
 
   b.line(twoColLine('Payment Mode:', modeLabel, cols));
   if (bill.paymentBreakdown.cashAmount > 0) {

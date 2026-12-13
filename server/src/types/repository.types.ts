@@ -100,13 +100,14 @@ export interface IVariantRepository extends IBaseRepository<IProductVariant> {
   findDamagedVariants(limit?: number): Promise<IVariantWithProduct[]>;
   adjustStockAtomic(id: string, quantityDelta: number): Promise<IProductVariant | null>;
   markDamagedAtomic(id: string, quantity: number): Promise<IProductVariant | null>;
+  deactivateByProductId(productId: string): Promise<void>;
   searchVariants(query: string, limit?: number): Promise<IVariantWithProduct[]>;
 }
 
 export interface IBillRepository extends IBaseRepository<IBill> {
   findAllWithFilter(filter: BillQueryFilter): Promise<PaginatedResult<IBill>>;
   findByBillNumber(billNumber: string): Promise<IBill | null>;
-  getNextBillSequence(datePrefix: string): Promise<number>;
+  getNextBillSequence(datePrefix?: string): Promise<number>;
   getPaymentSummary(filter: Omit<BillQueryFilter, 'page' | 'limit'>): Promise<PaymentChannelSummary>;
   getTopSellingProducts(startDate?: Date, endDate?: Date, limit?: number): Promise<
     Array<{

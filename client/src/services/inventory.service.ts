@@ -60,6 +60,11 @@ export const inventoryApi = {
       body: JSON.stringify(data),
     }),
 
+  deleteProduct: (id: string) =>
+    apiRequest<{ message: string }>(`/products/${id}`, {
+      method: 'DELETE',
+    }),
+
   quickRegisterBarcode: (dto: QuickRegisterBarcodeDto) =>
     apiRequest<{ product: Product; variant: ProductVariant }>('/products/quick-register-barcode', {
       method: 'POST',
@@ -86,6 +91,11 @@ export const inventoryApi = {
     apiRequest<ProductVariant>(`/variants/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
+    }),
+
+  deleteVariant: (id: string) =>
+    apiRequest<{ message: string }>(`/variants/${id}`, {
+      method: 'DELETE',
     }),
 
   adjustStock: (id: string, dto: AdjustStockDto) =>
