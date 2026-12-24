@@ -5,7 +5,7 @@ export const purchaseItemInputSchema = z.object({
   quantity: z.number().int().min(1, 'Quantity must be at least 1'),
   unitPrice: z.number().min(0, 'Unit price cannot be negative'),
   addToInventory: z.boolean().optional(),
-  inventoryMode: z.enum(['NEW', 'EXISTING']).optional(),
+  inventoryMode: z.enum(['NEW', 'EXISTING', 'NEW_VARIANT']).optional(),
   productId: z.string().trim().optional(),
   variantId: z.string().trim().optional(),
   categoryId: z.string().trim().optional(),

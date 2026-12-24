@@ -95,7 +95,8 @@ export class ExpenseService implements IExpenseService {
     const seenBarcodes = new Set<string>();
     for (const it of rawItems) {
       if (!it.addToInventory) continue;
-      const mode = it.inventoryMode || (it.variantId ? 'EXISTING' : 'NEW');
+      const mode =
+        it.inventoryMode || (it.variantId ? 'EXISTING' : it.productId ? 'NEW_VARIANT' : 'NEW');
       if (mode === 'EXISTING') {
         if (!it.variantId) {
           throw new BadRequestError(
@@ -103,8 +104,41 @@ export class ExpenseService implements IExpenseService {
           );
         }
         const v = await this.variantRepo.findById(it.variantId);
-        if (!v) {
+        if (!v || v.isActive === false) {
           throw new NotFoundError(`Selected variant for "${it.itemName}" was not found`);
+        }
+        const barcodeClean = it.barcode?.trim();
+        if (barcodeClean && barcodeClean !== (v.barcode || '')) {
+          if (seenBarcodes.has(barcodeClean)) {
+            throw new ConflictError(`Duplicate barcode "${barcodeClean}" within purchase items`);
+          }
+          seenBarcodes.add(barcodeClean);
+          const dup = await this.variantRepo.findByBarcode(barcodeClean);
+          if (dup && dup._id !== v._id) {
+            throw new ConflictError(`Barcode "${barcodeClean}" is already assigned to another item`);
+          }
+        }
+      } else if (mode === 'NEW_VARIANT') {
+        if (!it.productId) {
+          throw new BadRequestError(`Please select an existing product for "${it.itemName}"`);
+        }
+        const prod = await this.productRepo.findById(it.productId);
+        if (!prod || prod.isActive === false) {
+          throw new NotFoundError(`Selected product for "${it.itemName}" was not found`);
+        }
+        if (it.sellingPrice === undefined || it.sellingPrice < 0) {
+          throw new BadRequestError(`Please enter a valid selling price for "${it.itemName}"`);
+        }
+        const barcodeClean = it.barcode?.trim();
+        if (barcodeClean) {
+          if (seenBarcodes.has(barcodeClean)) {
+            throw new ConflictError(`Duplicate barcode "${barcodeClean}" within purchase items`);
+          }
+          seenBarcodes.add(barcodeClean);
+          const dup = await this.variantRepo.findByBarcode(barcodeClean);
+          if (dup) {
+            throw new ConflictError(`Barcode "${barcodeClean}" is already assigned to another item`);
+          }
         }
       } else {
         if (!it.categoryId) {
@@ -139,7 +173,8 @@ export class ExpenseService implements IExpenseService {
       let linkedVariantId: string | undefined;
 
       if (it.addToInventory) {
-        const mode = it.inventoryMode || (it.variantId ? 'EXISTING' : 'NEW');
+        const mode =
+          it.inventoryMode || (it.variantId ? 'EXISTING' : it.productId ? 'NEW_VARIANT' : 'NEW');
 
         if (mode === 'EXISTING' && it.variantId) {
           const existingVar = await this.variantRepo.findById(it.variantId);
@@ -148,10 +183,17 @@ export class ExpenseService implements IExpenseService {
             if (!updatedVar) {
               throw new BadRequestError(`Failed to update stock for "${it.itemName}"`);
             }
-            if (it.unitPrice > 0) {
-              await this.variantRepo.updateById(it.variantId, {
-                costPrice: roundMoney(it.unitPrice),
-              });
+            const varPatch: Record<string, unknown> = {};
+            if (it.unitPrice > 0) varPatch.costPrice = roundMoney(it.unitPrice);
+            if (it.sellingPrice !== undefined && it.sellingPrice >= 0) {
+              varPatch.sellingPrice = roundMoney(it.sellingPrice);
+            }
+            const nextBarcode = it.barcode?.trim();
+            if (nextBarcode && nextBarcode !== (existingVar.barcode || '')) {
+              varPatch.barcode = nextBarcode;
+            }
+            if (Object.keys(varPatch).length > 0) {
+              await this.variantRepo.updateById(it.variantId, varPatch);
             }
             if (supplierClean) {
               const parentProd = await this.productRepo.findById(existingVar.productId);
@@ -176,6 +218,51 @@ export class ExpenseService implements IExpenseService {
             });
             linkedProductId = existingVar.productId;
             linkedVariantId = existingVar._id;
+          }
+        } else if (mode === 'NEW_VARIANT' && it.productId) {
+          const parentProd = await this.productRepo.findById(it.productId);
+          if (parentProd) {
+            if (supplierClean && !parentProd.supplierName) {
+              await this.productRepo.updateById(parentProd._id, { supplierName: supplierClean });
+            }
+            const attrs: IVariantAttributes = {
+              ...(it.fit?.trim() ? { fit: it.fit.trim() } : {}),
+              ...(it.size?.trim() ? { size: it.size.trim() } : {}),
+              ...(it.color?.trim() ? { color: it.color.trim() } : {}),
+            };
+            const variantLabel = buildVariantLabel(attrs);
+            const sku = generateSku(parentProd.name, attrs);
+
+            const createdVar = await this.variantRepo.create({
+              productId: parentProd._id,
+              sku,
+              barcode: it.barcode?.trim() || undefined,
+              variantLabel,
+              attributes: attrs,
+              costPrice: roundMoney(it.unitPrice),
+              sellingPrice: roundMoney(it.sellingPrice ?? it.unitPrice),
+              stockQty: it.quantity,
+              lowStockThreshold: 5,
+              isActive: true,
+              createdBy: ownerId,
+            });
+
+            await this.stockMovementRepo.create({
+              variantId: createdVar._id,
+              productId: parentProd._id,
+              type: 'IN',
+              quantityChange: it.quantity,
+              previousStock: 0,
+              newStock: it.quantity,
+              reason: supplierClean
+                ? `New variant from seller purchase: ${supplierClean} (${dto.title})`
+                : `New variant from purchase (${dto.title})`,
+              performedBy: ownerId,
+              performedByName: ownerName,
+            });
+
+            linkedProductId = parentProd._id;
+            linkedVariantId = createdVar._id;
           }
         } else if (mode === 'NEW' && it.categoryId) {
           const cleanName = it.itemName.trim();

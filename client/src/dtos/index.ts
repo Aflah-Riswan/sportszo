@@ -130,7 +130,7 @@ export interface PurchaseItemInputDto {
   quantity: number;
   unitPrice: number;
   addToInventory?: boolean;
-  inventoryMode?: 'NEW' | 'EXISTING';
+  inventoryMode?: 'NEW' | 'EXISTING' | 'NEW_VARIANT';
   productId?: string;
   variantId?: string;
   categoryId?: string;

@@ -263,4 +263,88 @@ describe('ExpenseService', () => {
     expect(purchase.items?.[0].variantId).toBe('var-1');
     expect(purchase.items?.[1].variantId).toBe('var-existing');
   });
+
+  it('adds a NEW_VARIANT under an existing product and updates sellingPrice when restocking EXISTING variant', async () => {
+    const { expenseRepo, stockMovementRepo } = createRepoMocks();
+    const createdVariants: any[] = [];
+    const updateCalls: Array<{ id: string; patch: any }> = [];
+
+    const productRepo = {
+      findById: vi.fn(async () => ({
+        _id: 'prod-existing',
+        name: 'Real Madrid Jersey',
+        isActive: true,
+        supplierName: undefined,
+      })),
+      updateById: vi.fn(async () => ({})),
+    } as unknown as IProductRepository;
+
+    const variantRepo = {
+      findById: vi.fn(async (id: string) =>
+        id === 'var-m'
+          ? { _id: 'var-m', productId: 'prod-existing', stockQty: 3, costPrice: 220, isActive: true }
+          : null
+      ),
+      findByBarcode: vi.fn(async () => null),
+      create: vi.fn(async (data) => {
+        const v = { ...data, _id: `var-${createdVariants.length + 1}` };
+        createdVariants.push(v);
+        return v;
+      }),
+      adjustStockAtomic: vi.fn(async (_id: string, delta: number) => ({
+        _id: 'var-m',
+        productId: 'prod-existing',
+        stockQty: 3 + delta,
+      })),
+      updateById: vi.fn(async (id: string, patch: any) => {
+        updateCalls.push({ id, patch });
+        return {};
+      }),
+    } as unknown as IVariantRepository;
+
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    const purchase = await service.createExpense(
+      {
+        title: 'Jersey Restock',
+        category: 'STOCK_PURCHASE',
+        supplierName: 'King Sports',
+        paymentMethod: 'CASH',
+        items: [
+          {
+            itemName: 'Real Madrid Jersey (M)',
+            quantity: 5,
+            unitPrice: 250,
+            sellingPrice: 450,
+            addToInventory: true,
+            inventoryMode: 'EXISTING',
+            productId: 'prod-existing',
+            variantId: 'var-m',
+          },
+          {
+            itemName: 'Real Madrid Jersey (XL / Black)',
+            quantity: 6,
+            unitPrice: 260,
+            sellingPrice: 480,
+            addToInventory: true,
+            inventoryMode: 'NEW_VARIANT',
+            productId: 'prod-existing',
+            fit: 'Senior',
+            size: 'XL',
+            color: 'Black',
+          },
+        ],
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(variantRepo.adjustStockAtomic).toHaveBeenCalledWith('var-m', 5);
+    expect(updateCalls.some((c) => c.id === 'var-m' && c.patch.costPrice === 250 && c.patch.sellingPrice === 450)).toBe(true);
+    expect(createdVariants).toHaveLength(1);
+    expect(createdVariants[0].productId).toBe('prod-existing');
+    expect(createdVariants[0].stockQty).toBe(6);
+    expect(createdVariants[0].sellingPrice).toBe(480);
+    expect(purchase.items).toHaveLength(2);
+  });
 });
