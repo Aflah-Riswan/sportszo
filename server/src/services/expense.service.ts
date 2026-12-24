@@ -550,6 +550,46 @@ export class ExpenseService implements IExpenseService {
       throw new BadRequestError('Purchase record is already marked as deleted');
     }
 
+    const deductVariantStock = async (
+      vId: string | undefined,
+      qty: number,
+      itemLabel: string
+    ) => {
+      if (!vId || qty <= 0) return;
+      const variant = await this.variantRepo.findById(vId);
+      if (!variant || variant.stockQty <= 0) return;
+
+      const deductQty = Math.min(variant.stockQty, qty);
+      const updatedVariant = await this.variantRepo.adjustStockAtomic(vId, -deductQty);
+      if (!updatedVariant) return;
+
+      await this.stockMovementRepo.create({
+        variantId: variant._id,
+        productId: variant.productId,
+        type: 'OUT',
+        quantityChange: -deductQty,
+        previousStock: variant.stockQty,
+        newStock: updatedVariant.stockQty,
+        reason: `Purchase deleted (${existing.title}): ${dto.reason} [${itemLabel}]`,
+        performedBy: ownerId,
+        performedByName: ownerName,
+      });
+    };
+
+    for (const item of existing.items ?? []) {
+      if (item.variantId && item.quantity > 0) {
+        await deductVariantStock(item.variantId, item.quantity, item.itemName);
+      }
+    }
+
+    if (existing.variantId && (existing.quantityAdded ?? 0) > 0) {
+      await deductVariantStock(
+        existing.variantId,
+        existing.quantityAdded ?? 0,
+        existing.productName || existing.title
+      );
+    }
+
     const updated = await this.expenseRepo.updateById(id, {
       status: 'DELETED',
       deletedAt: new Date(),

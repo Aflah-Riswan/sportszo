@@ -347,4 +347,81 @@ describe('ExpenseService', () => {
     expect(createdVariants[0].sellingPrice).toBe(480);
     expect(purchase.items).toHaveLength(2);
   });
+
+  it('reduces added inventory stock when a purchase bill is marked as deleted for a fault', async () => {
+    const { expenseRepo, stockMovementRepo } = createRepoMocks();
+    const stockStore: Record<string, { _id: string; productId: string; stockQty: number; isActive: boolean }> = {
+      'var-a': { _id: 'var-a', productId: 'prod-1', stockQty: 2, isActive: true },
+      'var-b': { _id: 'var-b', productId: 'prod-2', stockQty: 4, isActive: true },
+    };
+
+    const productRepo = {
+      findById: vi.fn(async (id: string) => ({ _id: id, name: 'Product', isActive: true })),
+      updateById: vi.fn(async () => ({})),
+    } as unknown as IProductRepository;
+
+    const variantRepo = {
+      findById: vi.fn(async (id: string) => (stockStore[id] ? { ...stockStore[id] } : null)),
+      adjustStockAtomic: vi.fn(async (id: string, delta: number) => {
+        const cur = stockStore[id];
+        if (!cur) return null;
+        if (delta < 0 && cur.stockQty < Math.abs(delta)) return null;
+        cur.stockQty += delta;
+        return { ...cur };
+      }),
+      updateById: vi.fn(async () => ({})),
+      findByBarcode: vi.fn(async () => null),
+    } as unknown as IVariantRepository;
+
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    const purchase = await service.createExpense(
+      {
+        title: 'Faulty Entry Order',
+        category: 'STOCK_PURCHASE',
+        supplierName: 'King Sports',
+        paymentMethod: 'CASH',
+        items: [
+          {
+            itemName: 'Boots',
+            quantity: 5,
+            unitPrice: 700,
+            addToInventory: true,
+            inventoryMode: 'EXISTING',
+            productId: 'prod-1',
+            variantId: 'var-a',
+          },
+          {
+            itemName: 'Socks',
+            quantity: 6,
+            unitPrice: 100,
+            addToInventory: true,
+            inventoryMode: 'EXISTING',
+            productId: 'prod-2',
+            variantId: 'var-b',
+          },
+        ],
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(stockStore['var-a'].stockQty).toBe(7); // 2 + 5
+    expect(stockStore['var-b'].stockQty).toBe(10); // 4 + 6
+
+    // Simulate 5 units of var-b sold before discovering faulty bill -> var-b has 5 left (< 6)
+    stockStore['var-b'].stockQty = 5;
+
+    const deleted = await service.softDeleteExpense(
+      purchase._id,
+      { reason: 'Wrong supplier bill entered' },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(deleted.status).toBe('DELETED');
+    expect(stockStore['var-a'].stockQty).toBe(2); // 7 - 5 restored cleanly
+    expect(stockStore['var-b'].stockQty).toBe(0); // clamped safely at 0 without failing
+    expect(stockMovementRepo.create).toHaveBeenCalledTimes(4); // 2 IN + 2 OUT
+  });
 });

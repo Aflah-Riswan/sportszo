@@ -932,6 +932,13 @@ export const ExpensesPage: React.FC = () => {
               <p className="text-xs text-slate-600">
                 Purchase <strong>{deletingExpense.title}</strong> will be excluded from totals and
                 marked as <strong>DELETED</strong> (the record stays archived for audit safety).
+                {(deletingExpense.items?.some((it) => Boolean(it.variantId)) ||
+                  (deletingExpense.variantId && (deletingExpense.quantityAdded ?? 0) > 0)) && (
+                  <span className="block mt-1.5 font-semibold text-rose-700">
+                    Stock quantities previously added into inventory from this purchase will also be
+                    reduced automatically.
+                  </span>
+                )}
               </p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
