@@ -90,6 +90,13 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   };
 
   const openEditVariant = (v: ProductVariant) => {
+    if (editingVariant?._id === v._id) {
+      setEditingVariant(null);
+      return;
+    }
+    setAdjustingVariant(null);
+    setDamagingVariant(null);
+    setDeletingVariant(null);
     setEditingVariant(v);
     setEditSize(v.attributes?.size || '');
     setEditColor(v.attributes?.color || '');
@@ -369,394 +376,452 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
             </form>
           )}
 
-          {editingVariant && (
-            <form
-              onSubmit={handleSaveEditVariant}
-              className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-extrabold uppercase text-sky-900">
-                  Edit Variant: {editingVariant.variantLabel}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setEditingVariant(null)}
-                  className="text-xs font-semibold text-slate-600"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Fit Type
-                  </label>
-                  <select
-                    value={editFit}
-                    onChange={(e) => setEditFit(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  >
-                    <option value="">None / Standard</option>
-                    {FIT_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Size</label>
-                  <input
-                    type="text"
-                    value={editSize}
-                    onChange={(e) => setEditSize(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Color</label>
-                  <input
-                    type="text"
-                    value={editColor}
-                    onChange={(e) => setEditColor(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Barcode</label>
-                  <input
-                    type="text"
-                    value={editBarcode}
-                    onChange={(e) => setEditBarcode(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Selling Price (₹)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="0.01"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Cost Price (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={editCost}
-                    onChange={(e) => setEditCost(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Low Stock Alert At
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editThreshold}
-                    onChange={(e) => setEditThreshold(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
-              >
-                Update Variant
-              </button>
-            </form>
-          )}
-
-          {adjustingVariant && (
-            <form
-              onSubmit={handleAdjustStock}
-              className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-amber-900">
-                  Update Stock: {adjustingVariant.variantLabel} (Current:{' '}
-                  {adjustingVariant.stockQty})
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAdjustingVariant(null)}
-                  className="text-xs font-semibold text-slate-600"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Action Type
-                  </label>
-                  <select
-                    value={adjustType}
-                    onChange={(e) => setAdjustType(e.target.value as 'IN' | 'OUT')}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
-                  >
-                    <option value="IN">Add Stock (+ IN)</option>
-                    <option value="OUT">Remove Stock (- OUT)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Quantity
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={adjustQty}
-                    onChange={(e) => setAdjustQty(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Reason (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. New wholesale batch"
-                    value={adjustReason}
-                    onChange={(e) => setAdjustReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
-              >
-                Confirm Stock Update
-              </button>
-            </form>
-          )}
-
-          {damagingVariant && (
-            <form
-              onSubmit={handleMarkDamaged}
-              className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-rose-900">
-                  Mark Damaged Stock: {damagingVariant.variantLabel} (Available:{' '}
-                  {damagingVariant.stockQty})
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setDamagingVariant(null)}
-                  className="text-xs font-semibold text-slate-600"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Damaged Qty *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max={damagingVariant.stockQty || 1}
-                    required
-                    value={damageQty}
-                    onChange={(e) => setDamageQty(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Damage Reason *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Torn stitch, sole defect, customer damage"
-                    value={damageReason}
-                    onChange={(e) => setDamageReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
-              >
-                Confirm Damaged Units
-              </button>
-            </form>
-          )}
-
           <div className="space-y-2.5">
             {product.variants.map((v) => (
               <div
                 key={v._id}
-                className="p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-white flex flex-wrap items-center justify-between gap-3"
+                className="p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-white space-y-3"
               >
-                <div>
-                  <p className="font-bold text-sm text-slate-900">{v.variantLabel}</p>
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">
-                    SKU: {v.sku} {v.barcode ? `• Barcode: ${v.barcode}` : '• Manual Added'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-right mr-2">
-                    <p className="font-extrabold text-sm text-indigo-700">
-                      {formatINR(v.sellingPrice)}
-                    </p>
-                    <p
-                      className={`text-xs font-semibold ${
-                        v.stockQty <= v.lowStockThreshold ? 'text-rose-600' : 'text-slate-600'
-                      }`}
-                    >
-                      Stock: {v.stockQty}
-                      {(v.damagedQty ?? 0) > 0 && (
-                        <span className="ml-1.5 text-rose-600 font-bold">
-                          • Damaged: {v.damagedQty}
-                        </span>
-                      )}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">{v.variantLabel}</p>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      SKU: {v.sku} {v.barcode ? `• Barcode: ${v.barcode}` : '• Manual Added'}
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => openEditVariant(v)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="text-right mr-2">
+                      <p className="font-extrabold text-sm text-indigo-700">
+                        {formatINR(v.sellingPrice)}
+                      </p>
+                      <p
+                        className={`text-xs font-semibold ${
+                          v.stockQty <= v.lowStockThreshold ? 'text-rose-600' : 'text-slate-600'
+                        }`}
+                      >
+                        Stock: {v.stockQty}
+                        {(v.damagedQty ?? 0) > 0 && (
+                          <span className="ml-1.5 text-rose-600 font-bold">
+                            • Damaged: {v.damagedQty}
+                          </span>
+                        )}
+                      </p>
+                    </div>
 
-                  <button
-                    onClick={() => setAdjustingVariant(v)}
-                    className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center gap-1"
-                  >
-                    <ArrowUpDown className="w-3.5 h-3.5" />
-                    <span>Stock</span>
-                  </button>
-
-                  {!product.isCustomService && v.stockQty > 0 && (
                     <button
+                      type="button"
+                      onClick={() => openEditVariant(v)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                        editingVariant?._id === v._id
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{editingVariant?._id === v._id ? 'Editing' : 'Edit'}</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => {
-                        setDamagingVariant(v);
-                        setDamageQty('1');
-                        setDamageReason('');
+                        setEditingVariant(null);
+                        setDamagingVariant(null);
+                        setDeletingVariant(null);
+                        setAdjustingVariant(adjustingVariant?._id === v._id ? null : v);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1"
-                      title="Mark Damaged"
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                        adjustingVariant?._id === v._id
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-800'
+                      }`}
                     >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Damaged</span>
+                      <ArrowUpDown className="w-3.5 h-3.5" />
+                      <span>Stock</span>
                     </button>
-                  )}
 
-                  <button
-                    onClick={() => loadHistory(v)}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
-                    title="Stock History"
-                  >
-                    <History className="w-4 h-4" />
-                  </button>
+                    {!product.isCustomService && v.stockQty > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVariant(null);
+                          setAdjustingVariant(null);
+                          setDeletingVariant(null);
+                          if (damagingVariant?._id === v._id) {
+                            setDamagingVariant(null);
+                          } else {
+                            setDamagingVariant(v);
+                            setDamageQty('1');
+                            setDamageReason('');
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                          damagingVariant?._id === v._id
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-rose-50 hover:bg-rose-100 text-rose-700'
+                        }`}
+                        title="Mark Damaged"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Damaged</span>
+                      </button>
+                    )}
 
-                  {product.variants.length > 1 && (
                     <button
-                      onClick={() => setDeletingVariant(v)}
-                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600"
-                      title="Delete Variant"
+                      type="button"
+                      onClick={() =>
+                        historyVariant?._id === v._id ? setHistoryVariant(null) : loadHistory(v)
+                      }
+                      className={`p-2 rounded-xl ${
+                        historyVariant?._id === v._id
+                          ? 'bg-slate-800 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                      }`}
+                      title="Stock History"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <History className="w-4 h-4" />
                     </button>
-                  )}
+
+                    {product.variants.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVariant(null);
+                          setAdjustingVariant(null);
+                          setDamagingVariant(null);
+                          setDeletingVariant(deletingVariant?._id === v._id ? null : v);
+                        }}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600"
+                        title="Delete Variant"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {editingVariant?._id === v._id && (
+                  <form
+                    onSubmit={handleSaveEditVariant}
+                    className="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-extrabold uppercase text-sky-900">
+                        Edit Variant: {editingVariant.variantLabel}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setEditingVariant(null)}
+                        className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Fit Type
+                        </label>
+                        <select
+                          value={editFit}
+                          onChange={(e) => setEditFit(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        >
+                          <option value="">None / Standard</option>
+                          {FIT_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Size
+                        </label>
+                        <input
+                          type="text"
+                          value={editSize}
+                          onChange={(e) => setEditSize(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Color
+                        </label>
+                        <input
+                          type="text"
+                          value={editColor}
+                          onChange={(e) => setEditColor(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Barcode
+                        </label>
+                        <input
+                          type="text"
+                          value={editBarcode}
+                          onChange={(e) => setEditBarcode(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Selling Price (₹)
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          step="0.01"
+                          value={editPrice}
+                          onChange={(e) => setEditPrice(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Cost Price (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={editCost}
+                          onChange={(e) => setEditCost(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Low Stock Alert At
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={editThreshold}
+                          onChange={(e) => setEditThreshold(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingVariant(null)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
+                      >
+                        {busy ? 'Updating...' : 'Update Variant'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {adjustingVariant?._id === v._id && (
+                  <form
+                    onSubmit={handleAdjustStock}
+                    className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold text-amber-900">
+                        Update Stock: {adjustingVariant.variantLabel} (Current:{' '}
+                        {adjustingVariant.stockQty})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setAdjustingVariant(null)}
+                        className="text-xs font-semibold text-slate-600"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Action Type
+                        </label>
+                        <select
+                          value={adjustType}
+                          onChange={(e) => setAdjustType(e.target.value as 'IN' | 'OUT')}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
+                        >
+                          <option value="IN">Add Stock (+ IN)</option>
+                          <option value="OUT">Remove Stock (- OUT)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Quantity
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={adjustQty}
+                          onChange={(e) => setAdjustQty(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Reason (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. New wholesale batch"
+                          value={adjustReason}
+                          onChange={(e) => setAdjustReason(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                    >
+                      Confirm Stock Update
+                    </button>
+                  </form>
+                )}
+
+                {damagingVariant?._id === v._id && (
+                  <form
+                    onSubmit={handleMarkDamaged}
+                    className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold text-rose-900">
+                        Mark Damaged Stock: {damagingVariant.variantLabel} (Available:{' '}
+                        {damagingVariant.stockQty})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setDamagingVariant(null)}
+                        className="text-xs font-semibold text-slate-600"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Damaged Qty *
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max={damagingVariant.stockQty || 1}
+                          required
+                          value={damageQty}
+                          onChange={(e) => setDamageQty(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Damage Reason *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Torn stitch, sole defect, customer damage"
+                          value={damageReason}
+                          onChange={(e) => setDamageReason(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs bg-white"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                    >
+                      Confirm Damaged Units
+                    </button>
+                  </form>
+                )}
+
+                {deletingVariant?._id === v._id && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs font-semibold text-rose-900">
+                      Remove variant <strong>{deletingVariant.variantLabel}</strong> from the app?
+                      Historical bills remain in the database.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setDeletingVariant(null)}
+                        className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleConfirmDeleteVariant}
+                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                      >
+                        {busy ? 'Removing...' : 'Confirm Remove'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {historyVariant?._id === v._id && (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-bold uppercase text-slate-700">
+                        Stock History — {historyVariant.variantLabel}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => setHistoryVariant(null)}
+                        className="text-xs text-slate-500 hover:text-slate-800"
+                      >
+                        Hide
+                      </button>
+                    </div>
+                    {historyItems.length === 0 ? (
+                      <p className="text-xs text-slate-500">No stock movements logged yet.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {historyItems.map((h) => (
+                          <div
+                            key={h._id}
+                            className="text-xs flex justify-between items-center py-1.5 border-b border-slate-200 last:border-0"
+                          >
+                            <div>
+                              <span className="font-semibold">{h.type}</span> (
+                              {h.quantityChange > 0 ? `+${h.quantityChange}` : h.quantityChange}) —{' '}
+                              {h.reason}
+                              <p className="text-[11px] text-slate-500">
+                                By {h.performedByName} • {formatDateTime(h.createdAt)}
+                              </p>
+                            </div>
+                            <span className="font-mono font-semibold">
+                              {h.previousStock} → {h.newStock}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
-
-          {deletingVariant && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-rose-900">
-                Remove variant <strong>{deletingVariant.variantLabel}</strong> from the app?
-                Historical bills remain in the database.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setDeletingVariant(null)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleConfirmDeleteVariant}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
-                >
-                  {busy ? 'Removing...' : 'Confirm Remove'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {historyVariant && (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <div className="flex justify-between items-center">
-                <h4 className="text-xs font-bold uppercase text-slate-700">
-                  Stock History — {historyVariant.variantLabel}
-                </h4>
-                <button
-                  onClick={() => setHistoryVariant(null)}
-                  className="text-xs text-slate-500 hover:text-slate-800"
-                >
-                  Hide
-                </button>
-              </div>
-              {historyItems.length === 0 ? (
-                <p className="text-xs text-slate-500">No stock movements logged yet.</p>
-              ) : (
-                <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                  {historyItems.map((h) => (
-                    <div
-                      key={h._id}
-                      className="text-xs flex justify-between items-center py-1.5 border-b border-slate-200 last:border-0"
-                    >
-                      <div>
-                        <span className="font-semibold">{h.type}</span> (
-                        {h.quantityChange > 0 ? `+${h.quantityChange}` : h.quantityChange}) —{' '}
-                        {h.reason}
-                        <p className="text-[11px] text-slate-500">
-                          By {h.performedByName} • {formatDateTime(h.createdAt)}
-                        </p>
-                      </div>
-                      <span className="font-mono font-semibold">
-                        {h.previousStock} → {h.newStock}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </div>
