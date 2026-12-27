@@ -204,6 +204,7 @@ export interface CartItem {
   costPrice?: number;
   mrp?: number;
   minSellingPrice?: number;
+  enforcePriceRange?: boolean;
   itemDiscount: number;
   isCustomItem: boolean;
   customNote?: string;

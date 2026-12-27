@@ -22,7 +22,10 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
   const totalItemDiscount = items.reduce((sum, it) => sum + Math.max(0, it.itemDiscount || 0), 0);
 
   const billFloorErrors = items.reduce<string[]>((acc, item) => {
-    if (item.mrp && item.minSellingPrice !== undefined) {
+    const enforce =
+      item.enforcePriceRange ??
+      Boolean(item.mrp && item.minSellingPrice !== undefined && item.mrp > item.minSellingPrice);
+    if (enforce && item.mrp && item.minSellingPrice !== undefined) {
       const lineNet = Math.max(0, item.quantity * item.unitPrice - (item.itemDiscount || 0));
       const effectiveUnit = lineNet / item.quantity;
       if (item.unitPrice < item.minSellingPrice - 0.01) {
@@ -78,7 +81,13 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
             const lineGross = item.quantity * item.unitPrice;
             const itemDisc = Math.min(lineGross, Math.max(0, item.itemDiscount || 0));
             const lineNet = Math.max(0, lineGross - itemDisc);
-            const hasBounds = Boolean(item.mrp && item.minSellingPrice !== undefined);
+            const hasBounds =
+              item.enforcePriceRange ??
+              Boolean(
+                item.mrp && item.minSellingPrice !== undefined && item.mrp > item.minSellingPrice
+              );
+            const displayMrp = item.mrp ?? item.unitPrice;
+            const displayMin = item.minSellingPrice ?? item.unitPrice;
             const effectiveUnitNet = lineNet / item.quantity;
             const belowMin =
               hasBounds && effectiveUnitNet < (item.minSellingPrice ?? 0) - 0.01;
@@ -100,6 +109,16 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-slate-900 truncate">{item.productName}</p>
                     <p className="text-xs text-slate-500 truncate">{item.variantLabel}</p>
+                    {!item.isCustomItem && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10.5px] font-bold">
+                          MRP: {formatINR(displayMrp)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold">
+                          Min Sell: {formatINR(displayMin)}
+                        </span>
+                      </div>
+                    )}
                     {item.customNote && (
                       <p className="text-xs text-indigo-700 italic mt-0.5">
                         Note: {item.customNote}
