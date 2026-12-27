@@ -24,7 +24,10 @@ import { formatDateOnly, formatINR } from '../utils/format';
 type PeriodPreset = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
 
 function toYmd(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function getPresetDates(preset: Exclude<PeriodPreset, 'custom'>): {
@@ -151,14 +154,14 @@ export const DashboardPage: React.FC = () => {
 
   const totalExpensePaid = metrics.totalExpense.totalAmount ?? 0;
   const stockPurchasePaid = metrics.totalExpense.stockPurchaseAmount ?? 0;
-  const otherExpenditures = metrics.totalExpense.shopExpenseAmount ?? 0;
-  const netBalance = metrics.periodSummary.grandTotal - totalExpensePaid;
-  const totalSaleProfit = metrics.periodSummary.totalProfit ?? 0;
+  const otherExpenses = metrics.totalExpense.shopExpenseAmount ?? 0;
+  const totalProfitAfterExpense = metrics.periodSummary.grandTotal - totalExpensePaid;
+  const saleProfit = metrics.periodSummary.totalProfit ?? 0;
   const totalCost = metrics.periodSummary.totalCost ?? 0;
-  const totalProfit = totalSaleProfit - otherExpenditures;
+  const netProfit = saleProfit - otherExpenses;
   const profitMarginPct =
     metrics.periodSummary.grandTotal > 0
-      ? Math.round((totalSaleProfit / metrics.periodSummary.grandTotal) * 100)
+      ? Math.round((saleProfit / metrics.periodSummary.grandTotal) * 100)
       : 0;
 
   return (
@@ -265,73 +268,7 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
-        {/* 2. Total Sale Profit */}
-        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-emerald-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Total Sale Profit
-            </span>
-            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
-            </span>
-          </div>
-          <p
-            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
-              totalSaleProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
-            }`}
-          >
-            {formatINR(totalSaleProfit)}
-          </p>
-          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Item Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
-            <span className="font-semibold text-emerald-700">{profitMarginPct}% margin</span>
-          </p>
-        </div>
-
-        {/* 3. Total Net Balance */}
-        <div className="bg-gradient-to-br from-teal-50 via-white to-cyan-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-teal-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Total Net Balance
-            </span>
-            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
-            </span>
-          </div>
-          <p
-            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
-              netBalance >= 0 ? 'text-teal-800' : 'text-rose-700'
-            }`}
-          >
-            {formatINR(netBalance)}
-          </p>
-          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Total Sales minus Total Expense
-          </p>
-        </div>
-
-        {/* 4. Total Other Expenditures */}
-        <Link
-          to="/shop-expenses"
-          className="bg-gradient-to-br from-fuchsia-50 via-white to-purple-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-fuchsia-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0 block"
-        >
-          <div className="flex items-center justify-between gap-1 text-fuchsia-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Other Expenditures
-            </span>
-            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-fuchsia-100 text-fuchsia-700 flex items-center justify-center shrink-0">
-              <Receipt className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
-            </span>
-          </div>
-          <p className="text-3xl max-sm:text-lg font-extrabold text-fuchsia-950 mt-2 max-sm:mt-1 truncate">
-            {formatINR(otherExpenditures)}
-          </p>
-          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Electricity, Rent, Salary &amp; Other
-          </p>
-        </Link>
-
-        {/* 5. Total Expense */}
+        {/* 2. Total Expense */}
         <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0">
           <div className="flex items-center justify-between gap-1 text-rose-800">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
@@ -345,7 +282,7 @@ export const DashboardPage: React.FC = () => {
             {formatINR(totalExpensePaid)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Stock {formatINR(stockPurchasePaid)} • Other {formatINR(otherExpenditures)}
+            Stock {formatINR(stockPurchasePaid)} • Other {formatINR(otherExpenses)}
           </p>
           <p className="text-[11px] max-sm:text-[10px] text-slate-500 leading-snug">
             Cash {formatINR(metrics.totalExpense.cashAmount)} • QR{' '}
@@ -358,11 +295,77 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
-        {/* 6. Total Profit (Net Profit) */}
+        {/* 3. Sale Profit */}
+        <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Sale Profit
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p
+            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
+              saleProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(saleProfit)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Item Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
+            <span className="font-semibold text-emerald-700">{profitMarginPct}% margin</span>
+          </p>
+        </div>
+
+        {/* 4. Total Profit */}
+        <div className="bg-gradient-to-br from-teal-50 via-white to-cyan-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-teal-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Total Profit
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p
+            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
+              totalProfitAfterExpense >= 0 ? 'text-teal-800' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(totalProfitAfterExpense)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Total Sales minus Total Expense
+          </p>
+        </div>
+
+        {/* 5. Other Expenses */}
+        <Link
+          to="/shop-expenses"
+          className="bg-gradient-to-br from-fuchsia-50 via-white to-purple-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-fuchsia-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0 block"
+        >
+          <div className="flex items-center justify-between gap-1 text-fuchsia-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Other Expenses
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-fuchsia-100 text-fuchsia-700 flex items-center justify-center shrink-0">
+              <Receipt className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p className="text-3xl max-sm:text-lg font-extrabold text-fuchsia-950 mt-2 max-sm:mt-1 truncate">
+            {formatINR(otherExpenses)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Electricity, Rent, Salary &amp; Other
+          </p>
+        </Link>
+
+        {/* 6. Net Profit */}
         <div className="bg-gradient-to-br from-indigo-50 via-white to-emerald-50/60 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-indigo-200/80 shadow-xs min-w-0">
           <div className="flex items-center justify-between gap-1 text-indigo-900">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Total Profit
+              Net Profit
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
               <BadgeIndianRupee className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
@@ -370,13 +373,13 @@ export const DashboardPage: React.FC = () => {
           </div>
           <p
             className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
-              totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+              netProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
             }`}
           >
-            {formatINR(totalProfit)}
+            {formatINR(netProfit)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Sale Profit minus Other Expenditures
+            Sale Profit minus Other Expenses
           </p>
         </div>
       </div>
