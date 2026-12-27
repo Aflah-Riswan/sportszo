@@ -17,7 +17,7 @@ export function createVariantRoutes(controller: VariantController): Router {
   router.get('/barcode/:barcode', controller.lookupBarcode);
   router.get('/search', controller.search);
   router.get('/low-stock', controller.lowStock);
-  router.post('/', requireAdmin, validateRequest(createVariantSchema), controller.create);
+  router.post('/', validateRequest(createVariantSchema), controller.create);
   router.patch(
     '/:id',
     requireAdmin,
@@ -28,7 +28,6 @@ export function createVariantRoutes(controller: VariantController): Router {
   router.delete('/:id', requireAdmin, validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
   router.post(
     '/:id/adjust-stock',
-    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(adjustStockSchema),
     controller.adjustStock

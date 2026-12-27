@@ -95,13 +95,11 @@ export const InventoryPage: React.FC = () => {
       const res = await inventoryApi.lookupBarcode(code);
       if (res.found && res.variant) {
         setScannedVariant(res.variant);
-      } else if (isAdmin) {
-        setUnknownBarcode(code);
       } else {
-        setToast(`Barcode "${code}" not found in inventory. Ask Admin to add it.`);
+        setUnknownBarcode(code);
       }
     },
-    [isAdmin]
+    []
   );
 
   useBarcodeKeyboard(
@@ -161,31 +159,27 @@ export const InventoryPage: React.FC = () => {
             <span>Scan Barcode</span>
           </button>
 
-          {isAdmin && (
-            <>
-              <button
-                onClick={() => {
-                  setEditingCategory(null);
-                  setShowCategoryForm(true);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
-              >
-                <FolderPlus className="w-4 h-4 text-amber-600" />
-                <span>Categories</span>
-              </button>
+          <button
+            onClick={() => {
+              setEditingCategory(null);
+              setShowCategoryForm(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
+          >
+            <FolderPlus className="w-4 h-4 text-amber-600" />
+            <span>Categories</span>
+          </button>
 
-              <button
-                onClick={() => {
-                  setEditingProduct(null);
-                  setShowProductForm(true);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm max-sm:col-span-2"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Product</span>
-              </button>
-            </>
-          )}
+          <button
+            onClick={() => {
+              setEditingProduct(null);
+              setShowProductForm(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm max-sm:col-span-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Product</span>
+          </button>
         </div>
       </div>
 
@@ -466,7 +460,6 @@ export const InventoryPage: React.FC = () => {
 
       <VariantManagerModal
         product={managingProduct}
-        readOnly={!isAdmin}
         onClose={() => setManagingProduct(null)}
         onUpdated={loadData}
       />

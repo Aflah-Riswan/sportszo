@@ -15,10 +15,9 @@ export function createProductRoutes(controller: ProductController): Router {
   router.use(authenticateOwner);
   router.get('/', controller.list);
   router.get('/suppliers', requireAdmin, controller.listSuppliers);
-  router.post('/', requireAdmin, validateRequest(createProductSchema), controller.create);
+  router.post('/', validateRequest(createProductSchema), controller.create);
   router.post(
     '/quick-register-barcode',
-    requireAdmin,
     validateRequest(quickRegisterBarcodeSchema),
     controller.quickRegisterBarcode
   );

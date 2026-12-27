@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ArrowUpDown, Edit3, History, Plus, Trash2, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { inventoryApi } from '../../services/inventory.service';
 import { Product, ProductVariant, StockMovement } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/format';
@@ -19,6 +20,9 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   onClose,
   onUpdated,
 }) => {
+  const { isAdmin } = useAuth();
+  const canEditOrDelete = !readOnly && isAdmin;
+  const canAddOrRestock = !readOnly;
   const [showAddForm, setShowAddForm] = useState(false);
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
@@ -69,7 +73,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
           ...(color.trim() ? { color: color.trim() } : {}),
           ...(fit.trim() ? { fit: fit.trim() } : {}),
         },
-        costPrice: Math.max(0, Number(costPrice) || 0),
+        costPrice: isAdmin ? Math.max(0, Number(costPrice) || 0) : 0,
         sellingPrice: Math.max(0, Number(sellingPrice) || 0),
         stockQty: Math.max(0, parseInt(stockQty, 10) || 0),
         lowStockThreshold: Math.max(0, parseInt(lowStockThreshold, 10) || 5),
@@ -143,7 +147,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
     setBusy(true);
     try {
       await inventoryApi.adjustStock(adjustingVariant._id, {
-        type: adjustType,
+        type: isAdmin ? adjustType : 'IN',
         quantity: Math.max(1, parseInt(adjustQty, 10) || 1),
         reason: adjustReason.trim() || undefined,
       });
@@ -231,7 +235,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
             <p className="text-sm font-medium text-slate-600">
               {product.variants.length} variant(s) available
             </p>
-            {!readOnly && (
+            {canAddOrRestock && (
               <button
                 onClick={() => setShowAddForm((s) => !s)}
                 className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
@@ -242,7 +246,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
             )}
           </div>
 
-          {!readOnly && showAddForm && (
+          {canAddOrRestock && showAddForm && (
             <form
               onSubmit={handleAddVariant}
               className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3"
@@ -319,20 +323,22 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Purchase / Cost (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="e.g. 280"
-                    value={costPrice}
-                    onChange={(e) => setCostPrice(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
+                {isAdmin && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Purchase / Cost (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="e.g. 280"
+                      value={costPrice}
+                      onChange={(e) => setCostPrice(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Opening Stock Qty *
@@ -413,39 +419,44 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                       </p>
                     </div>
 
-                    {!readOnly && (
+                    {canEditOrDelete && (
+                      <button
+                        type="button"
+                        onClick={() => openEditVariant(v)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                          editingVariant?._id === v._id
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>{editingVariant?._id === v._id ? 'Editing' : 'Edit'}</span>
+                      </button>
+                    )}
+
+                    {canAddOrRestock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVariant(null);
+                          setDamagingVariant(null);
+                          setDeletingVariant(null);
+                          setAdjustType('IN');
+                          setAdjustingVariant(adjustingVariant?._id === v._id ? null : v);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                          adjustingVariant?._id === v._id
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                        <span>{isAdmin ? 'Stock' : '+ Add Stock'}</span>
+                      </button>
+                    )}
+
+                    {canEditOrDelete && (
                       <>
-                    <button
-                      type="button"
-                      onClick={() => openEditVariant(v)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
-                        editingVariant?._id === v._id
-                          ? 'bg-sky-600 text-white'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>{editingVariant?._id === v._id ? 'Editing' : 'Edit'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingVariant(null);
-                        setDamagingVariant(null);
-                        setDeletingVariant(null);
-                        setAdjustingVariant(adjustingVariant?._id === v._id ? null : v);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 ${
-                        adjustingVariant?._id === v._id
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-amber-50 hover:bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      <ArrowUpDown className="w-3.5 h-3.5" />
-                      <span>Stock</span>
-                    </button>
-
                     {!product.isCustomService && v.stockQty > 0 && (
                       <button
                         type="button"
@@ -658,14 +669,20 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           Action Type
                         </label>
-                        <select
-                          value={adjustType}
-                          onChange={(e) => setAdjustType(e.target.value as 'IN' | 'OUT')}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
-                        >
-                          <option value="IN">Add Stock (+ IN)</option>
-                          <option value="OUT">Remove Stock (- OUT)</option>
-                        </select>
+                        {isAdmin ? (
+                          <select
+                            value={adjustType}
+                            onChange={(e) => setAdjustType(e.target.value as 'IN' | 'OUT')}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
+                          >
+                            <option value="IN">Add Stock (+ IN)</option>
+                            <option value="OUT">Remove Stock (- OUT)</option>
+                          </select>
+                        ) : (
+                          <div className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-100 font-semibold text-emerald-800">
+                            Add Stock (+ IN)
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">

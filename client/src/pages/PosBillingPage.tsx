@@ -163,11 +163,6 @@ export const PosBillingPage: React.FC = () => {
             'success',
             `Added ${res.variant.product.name} (${res.variant.variantLabel})`
           );
-        } else if (!isAdmin) {
-          showToast(
-            'error',
-            `Unknown barcode "${code}". Ask Admin to register it in Inventory.`
-          );
         } else {
           setUnknownBarcode(code);
         }
@@ -175,7 +170,7 @@ export const PosBillingPage: React.FC = () => {
         showToast('error', err instanceof Error ? err.message : 'Barcode lookup failed');
       }
     },
-    [addVariantToCart, isAdmin, showToast]
+    [addVariantToCart, showToast]
   );
 
   useBarcodeKeyboard(handleBarcodeScanned, !showCheckout && !unknownBarcode && !showCameraScanner);
@@ -732,23 +727,21 @@ export const PosBillingPage: React.FC = () => {
         onDetected={handleBarcodeScanned}
       />
 
-      {isAdmin && (
-        <QuickRegisterBarcodeModal
-          barcode={unknownBarcode}
-          categories={categories}
-          existingProducts={allProducts}
-          onClose={() => setUnknownBarcode(null)}
-          onRegistered={({ product, variant, addToCart }) => {
-            loadCatalogMeta();
-            if (addToCart) {
-              addVariantToCart(product, variant);
-              showToast('success', `Saved & added ${product.name} (${variant.variantLabel})`);
-            } else {
-              showToast('success', `Saved ${product.name} (${variant.variantLabel}) to inventory`);
-            }
-          }}
-        />
-      )}
+      <QuickRegisterBarcodeModal
+        barcode={unknownBarcode}
+        categories={categories}
+        existingProducts={allProducts}
+        onClose={() => setUnknownBarcode(null)}
+        onRegistered={({ product, variant, addToCart }) => {
+          loadCatalogMeta();
+          if (addToCart) {
+            addVariantToCart(product, variant);
+            showToast('success', `Saved & added ${product.name} (${variant.variantLabel})`);
+          } else {
+            showToast('success', `Saved ${product.name} (${variant.variantLabel}) to inventory`);
+          }
+        }}
+      />
 
       <CheckoutModal
         isOpen={showCheckout}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PackagePlus, Plus, Trash2, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { inventoryApi } from '../../services/inventory.service';
 import { Category, Product } from '../../types';
 
@@ -44,6 +45,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onSaved,
   onOpenNewCategory,
 }) => {
+  const { isAdmin } = useAuth();
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
@@ -108,7 +110,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           name: name.trim(),
           categoryId,
           brand: brand.trim() || undefined,
-          supplierName: supplierName.trim() || undefined,
+          supplierName: isAdmin ? supplierName.trim() || undefined : undefined,
           description: description.trim() || undefined,
           isCustomService: false,
           hasVariants: true,
@@ -119,7 +121,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               ...(v.color.trim() ? { color: v.color.trim() } : {}),
               ...(v.fit.trim() ? { fit: v.fit.trim() } : {}),
             },
-            costPrice: Math.max(0, Number(v.costPrice) || 0),
+            costPrice: isAdmin ? Math.max(0, Number(v.costPrice) || 0) : 0,
             sellingPrice: Math.max(0, Number(v.sellingPrice) || 0),
             stockQty: Math.max(0, parseInt(v.stockQty, 10) || 0),
             lowStockThreshold: Math.max(0, parseInt(v.lowStockThreshold, 10) || 5),
@@ -222,18 +224,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Seller / Supplier Name (Optional)
-              </label>
-              <input
-                type="text"
-                value={supplierName}
-                onChange={(e) => setSupplierName(e.target.value)}
-                placeholder="e.g. King Sports, Metro Distributors"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-              />
-            </div>
+            {isAdmin && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Seller / Supplier Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder="e.g. King Sports, Metro Distributors"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -365,20 +369,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Purchase / Cost (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        placeholder="e.g. 280"
-                        value={v.costPrice}
-                        onChange={(e) => updateVariantField(idx, 'costPrice', e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                      />
-                    </div>
+                    {isAdmin && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Purchase / Cost (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="e.g. 280"
+                          value={v.costPrice}
+                          onChange={(e) => updateVariantField(idx, 'costPrice', e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    )}
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">

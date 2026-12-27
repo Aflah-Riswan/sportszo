@@ -10,7 +10,7 @@ export function createCategoryRoutes(controller: CategoryController): Router {
 
   router.use(authenticateOwner);
   router.get('/', controller.list);
-  router.post('/', requireAdmin, validateRequest(createCategorySchema), controller.create);
+  router.post('/', validateRequest(createCategorySchema), controller.create);
   router.patch(
     '/:id',
     requireAdmin,

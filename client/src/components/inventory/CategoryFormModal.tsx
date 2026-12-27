@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Edit3, FolderPlus, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { inventoryApi } from '../../services/inventory.service';
 import { Category } from '../../types';
 
@@ -18,6 +19,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { isAdmin } = useAuth();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
@@ -219,14 +221,16 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                           <p className="text-[11px] text-slate-500 truncate">{cat.description}</p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => startEdit(cat)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-50 hover:text-amber-800 text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(cat)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-50 hover:text-amber-800 text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      )}
                     </div>
                   )
                 )}

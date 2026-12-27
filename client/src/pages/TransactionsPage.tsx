@@ -394,7 +394,7 @@ export const TransactionsPage: React.FC = () => {
             <div
               key={bill._id}
               onClick={() => setSelectedBill(bill)}
-              className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer hover:border-indigo-300 hover:shadow-sm transition-all ${
+              className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 cursor-pointer hover:border-indigo-300 hover:shadow-sm transition-all ${
                 bill.status === 'VOIDED'
                   ? 'border-rose-200 bg-rose-50/40 opacity-75'
                   : bill.paymentMethod === 'CARE_OF'
@@ -402,7 +402,7 @@ export const TransactionsPage: React.FC = () => {
                     : 'border-slate-200/80'
               }`}
             >
-              <div className="space-y-1">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-bold text-sm text-slate-900">
                     {bill.billNumber}
@@ -479,15 +479,15 @@ export const TransactionsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center lg:justify-end gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-0 border-slate-100">
-                <div className="flex sm:flex-col items-center sm:items-end justify-between lg:text-right sm:mr-1">
+              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center lg:justify-end gap-3 pt-2.5 lg:pt-0 border-t lg:border-0 border-slate-100">
+                <div className="shrink-0 flex sm:flex-col items-center sm:items-end justify-between sm:min-w-[105px] whitespace-nowrap">
                   <p className="text-lg font-extrabold text-slate-900">
                     {formatINR(bill.grandTotal)}
                   </p>
-                  <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0">
+                  <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0.5">
                     {isAdmin && bill.status === 'COMPLETED' && (
                       <p
-                        className={`text-xs font-bold ${
+                        className={`text-xs font-bold whitespace-nowrap ${
                           (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
                         }`}
                       >
@@ -496,7 +496,7 @@ export const TransactionsPage: React.FC = () => {
                       </p>
                     )}
                     {bill.billDiscount > 0 && (
-                      <p className="text-[11px] text-rose-600">
+                      <p className="text-[11px] text-rose-600 whitespace-nowrap">
                         Disc: -{formatINR(bill.billDiscount)}
                       </p>
                     )}
@@ -504,25 +504,25 @@ export const TransactionsPage: React.FC = () => {
                 </div>
 
                 <div
-                  className="flex flex-wrap items-center gap-1.5 max-sm:w-full"
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 max-sm:w-full shrink-0"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
                     onClick={() => setSelectedBill(bill)}
-                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
+                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 max-sm:flex-1"
                     title="View Sale Details & Notes"
                   >
-                    <Eye className="w-3.5 h-3.5" />
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
                     <span>Details</span>
                   </button>
 
                   {isAdmin && bill.status === 'COMPLETED' && (
                     <button
                       onClick={() => setEditingBill(bill)}
-                      className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
+                      className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 max-sm:flex-1"
                       title="Edit Bill Items & Payment"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
+                      <Edit3 className="w-3.5 h-3.5 shrink-0" />
                       <span>Edit</span>
                     </button>
                   )}
@@ -530,18 +530,18 @@ export const TransactionsPage: React.FC = () => {
                   {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
                     <button
                       onClick={() => setSettlingBill(bill)}
-                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
+                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap shrink-0 max-sm:flex-1"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Mark Paid</span>
                     </button>
                   )}
 
                   <button
                     onClick={() => setPrintBill(bill)}
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 max-sm:flex-1"
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 max-sm:flex-1"
                   >
-                    <Printer className="w-3.5 h-3.5" />
+                    <Printer className="w-3.5 h-3.5 shrink-0" />
                     <span>Print</span>
                   </button>
 

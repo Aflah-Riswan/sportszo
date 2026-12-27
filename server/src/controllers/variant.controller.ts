@@ -7,6 +7,7 @@ import {
 } from '../dtos/variant.dto';
 import { AuthenticatedRequest } from '../types/express.types';
 import { IVariantService } from '../types/service.types';
+import { ForbiddenError } from '../utils/appError';
 import { asyncHandler } from '../utils/asyncHandler';
 
 export class VariantController {
@@ -52,12 +53,15 @@ export class VariantController {
   });
 
   create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const rawDto = req.body as CreateVariantDto;
+    const dto: CreateVariantDto =
+      req.owner?.role === 'STAFF' ? { ...rawDto, costPrice: 0 } : rawDto;
     const variant = await this.variantService.createVariant(
-      req.body as CreateVariantDto,
+      dto,
       req.owner!.id,
       req.owner!.name
     );
-    res.status(201).json({ success: true, data: variant });
+    res.status(201).json({ success: true, data: this.sanitizeVariant(req, variant) });
   });
 
   update = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
@@ -74,13 +78,17 @@ export class VariantController {
   });
 
   adjustStock = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const dto = req.body as AdjustStockDto;
+    if (req.owner?.role === 'STAFF' && (dto.type !== 'IN' || dto.quantity <= 0)) {
+      throw new ForbiddenError('Staff can only add stock (+ IN), not reduce stock');
+    }
     const variant = await this.variantService.adjustStock(
       String(req.params.id),
-      req.body as AdjustStockDto,
+      dto,
       req.owner!.id,
       req.owner!.name
     );
-    res.status(200).json({ success: true, data: variant });
+    res.status(200).json({ success: true, data: this.sanitizeVariant(req, variant) });
   });
 
   markDamaged = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {

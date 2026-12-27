@@ -61,11 +61,17 @@ export class ProductController {
   });
 
   create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
-    const product = await this.productService.createProduct(
-      req.body as CreateProductDto,
-      req.owner!.id
-    );
-    res.status(201).json({ success: true, data: product });
+    const rawDto = req.body as CreateProductDto;
+    const dto: CreateProductDto =
+      req.owner?.role === 'STAFF'
+        ? {
+            ...rawDto,
+            supplierName: undefined,
+            variants: rawDto.variants?.map((v) => ({ ...v, costPrice: 0 })),
+          }
+        : rawDto;
+    const product = await this.productService.createProduct(dto, req.owner!.id);
+    res.status(201).json({ success: true, data: this.sanitizeForRole(req, product) });
   });
 
   update = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
@@ -86,11 +92,27 @@ export class ProductController {
   });
 
   quickRegisterBarcode = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const rawDto = req.body as QuickRegisterBarcodeDto;
+    const dto: QuickRegisterBarcodeDto =
+      req.owner?.role === 'STAFF'
+        ? { ...rawDto, supplierName: undefined, costPrice: 0 }
+        : rawDto;
     const result = await this.productService.quickRegisterByBarcode(
-      req.body as QuickRegisterBarcodeDto,
+      dto,
       req.owner!.id,
       req.owner!.name
     );
+    if (req.owner?.role === 'STAFF') {
+      const { costPrice: _c, ...safeVariant } = result.variant as any;
+      res.status(201).json({
+        success: true,
+        data: {
+          product: this.sanitizeForRole(req, result.product),
+          variant: safeVariant,
+        },
+      });
+      return;
+    }
     res.status(201).json({ success: true, data: result });
   });
 }
