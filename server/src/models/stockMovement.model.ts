@@ -25,6 +25,7 @@ const stockMovementSchema = new Schema<StockMovementDocument>(
         'DAMAGED',
         'SELLER_RETURN',
         'CUSTOMER_RETURN',
+        'SPONSORSHIP',
       ],
       required: true,
     },

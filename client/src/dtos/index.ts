@@ -3,6 +3,7 @@ import {
   PaymentBreakdown,
   PaymentMethod,
   PrintFormat,
+  SponsorType,
   VariantAttributes,
 } from '../types';
 
@@ -157,6 +158,8 @@ export interface CreateExpenseDto {
   expenseDate?: string;
   supplierName?: string;
   paidTo?: string;
+  sponsorType?: SponsorType;
+  sponsorCashAmount?: number;
   notes?: string;
 }
 

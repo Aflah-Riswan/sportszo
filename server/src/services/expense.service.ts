@@ -39,11 +39,154 @@ export class ExpenseService implements IExpenseService {
     private readonly categoryRepo?: ICategoryRepository
   ) {}
 
+  private async createSponsorshipExpense(
+    dto: CreateExpenseDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense> {
+    const rawItems = dto.items ?? [];
+    const deducted: Array<{
+      variantId: string;
+      productId: string;
+      quantity: number;
+      prevStock: number;
+      newStock: number;
+      label: string;
+    }> = [];
+
+    const sponsoredItems: IPurchaseItem[] = [];
+
+    try {
+      for (const it of rawItems) {
+        if (!it.variantId) {
+          throw new BadRequestError(`Please select a variant for sponsored item "${it.itemName}"`);
+        }
+        const variant = await this.variantRepo.findById(it.variantId);
+        if (!variant || variant.isActive === false) {
+          throw new NotFoundError(`Selected variant for "${it.itemName}" was not found`);
+        }
+        if (variant.stockQty < it.quantity) {
+          throw new BadRequestError(
+            `Insufficient stock for "${it.itemName}". Available: ${variant.stockQty}`
+          );
+        }
+
+        const updatedVariant = await this.variantRepo.adjustStockAtomic(variant._id, -it.quantity);
+        if (!updatedVariant) {
+          throw new BadRequestError(`Insufficient stock for "${it.itemName}"`);
+        }
+
+        deducted.push({
+          variantId: variant._id,
+          productId: variant.productId,
+          quantity: it.quantity,
+          prevStock: variant.stockQty,
+          newStock: updatedVariant.stockQty,
+          label: it.itemName,
+        });
+
+        const unitCost =
+          it.unitPrice > 0 ? roundMoney(it.unitPrice) : Math.max(0, variant.costPrice ?? 0);
+        const lineTotal = roundMoney(unitCost * it.quantity);
+
+        sponsoredItems.push({
+          itemName: it.itemName,
+          quantity: it.quantity,
+          unitPrice: unitCost,
+          lineTotal,
+          productId: variant.productId,
+          variantId: variant._id,
+        });
+      }
+
+      for (const d of deducted) {
+        await this.stockMovementRepo.create({
+          variantId: d.variantId,
+          productId: d.productId,
+          type: 'SPONSORSHIP',
+          quantityChange: -d.quantity,
+          previousStock: d.prevStock,
+          newStock: d.newStock,
+          reason: `Sponsored to ${dto.paidTo?.trim() || dto.title} [${d.label}]`,
+          performedBy: ownerId,
+          performedByName: ownerName,
+        });
+      }
+    } catch (err) {
+      for (const d of deducted) {
+        await this.variantRepo.adjustStockAtomic(d.variantId, d.quantity);
+      }
+      throw err;
+    }
+
+    const cashExtra =
+      rawItems.length > 0
+        ? roundMoney(Math.max(0, dto.sponsorCashAmount ?? 0))
+        : roundMoney(Math.max(0, dto.amount ?? dto.sponsorCashAmount ?? 0));
+    const itemsCostTotal = roundMoney(sponsoredItems.reduce((s, it) => s + it.lineTotal, 0));
+    const totalExpense = roundMoney(itemsCostTotal + cashExtra);
+
+    if (rawItems.length === 0 && totalExpense <= 0) {
+      throw new BadRequestError('Please enter a cash amount or select a product to sponsor');
+    }
+
+    const sponsorType: 'CASH' | 'PRODUCT' | 'BOTH' =
+      rawItems.length > 0 && cashExtra > 0
+        ? 'BOTH'
+        : rawItems.length > 0
+          ? 'PRODUCT'
+          : 'CASH';
+    const txDate = dto.expenseDate ? new Date(dto.expenseDate) : new Date();
+
+    const payments: IPurchasePayment[] =
+      cashExtra > 0
+        ? [
+            {
+              amount: cashExtra,
+              paymentMethod: dto.paymentMethod,
+              paidAt: txDate,
+              recordedBy: ownerId,
+              recordedByName: ownerName,
+              note: sponsorType === 'BOTH' ? 'Cash given with sponsored items' : 'Cash sponsorship',
+            },
+          ]
+        : [];
+
+    return this.expenseRepo.create({
+      title: dto.title,
+      category: 'SPONSORSHIP',
+      sponsorType,
+      sponsorCashAmount: cashExtra,
+      amount: totalExpense,
+      grossAmount: totalExpense,
+      totalAmount: totalExpense,
+      paidAmount: totalExpense,
+      remainingAmount: 0,
+      returnedAmount: 0,
+      cashPaidAmount: dto.paymentMethod === 'CASH' ? cashExtra : 0,
+      upiPaidAmount: dto.paymentMethod === 'UPI' ? cashExtra : 0,
+      paymentMethod: dto.paymentMethod,
+      expenseDate: txDate,
+      paidTo: dto.paidTo?.trim() || undefined,
+      items: sponsoredItems,
+      payments,
+      returns: [],
+      notes: dto.notes,
+      status: 'ACTIVE',
+      recordedBy: ownerId,
+      recordedByName: ownerName,
+    });
+  }
+
   async createExpense(
     dto: CreateExpenseDto,
     ownerId: string,
     ownerName: string
   ): Promise<IExpense> {
+    if (dto.category === 'SPONSORSHIP') {
+      return this.createSponsorshipExpense(dto, ownerId, ownerName);
+    }
+
     let productId = dto.productId;
     let variantId = dto.variantId;
     let productName: string | undefined;
@@ -576,18 +719,39 @@ export class ExpenseService implements IExpenseService {
       });
     };
 
-    for (const item of existing.items ?? []) {
-      if (item.variantId && item.quantity > 0) {
-        await deductVariantStock(item.variantId, item.quantity, item.itemName);
+    if (existing.category === 'SPONSORSHIP') {
+      for (const item of existing.items ?? []) {
+        if (!item.variantId || item.quantity <= 0) continue;
+        const variant = await this.variantRepo.findById(item.variantId);
+        if (!variant) continue;
+        const restored = await this.variantRepo.adjustStockAtomic(item.variantId, item.quantity);
+        if (!restored) continue;
+        await this.stockMovementRepo.create({
+          variantId: variant._id,
+          productId: variant.productId,
+          type: 'ADJUSTMENT',
+          quantityChange: item.quantity,
+          previousStock: variant.stockQty,
+          newStock: restored.stockQty,
+          reason: `Sponsorship deleted (${existing.title}): ${dto.reason} [${item.itemName}]`,
+          performedBy: ownerId,
+          performedByName: ownerName,
+        });
       }
-    }
+    } else {
+      for (const item of existing.items ?? []) {
+        if (item.variantId && item.quantity > 0) {
+          await deductVariantStock(item.variantId, item.quantity, item.itemName);
+        }
+      }
 
-    if (existing.variantId && (existing.quantityAdded ?? 0) > 0) {
-      await deductVariantStock(
-        existing.variantId,
-        existing.quantityAdded ?? 0,
-        existing.productName || existing.title
-      );
+      if (existing.variantId && (existing.quantityAdded ?? 0) > 0) {
+        await deductVariantStock(
+          existing.variantId,
+          existing.quantityAdded ?? 0,
+          existing.productName || existing.title
+        );
+      }
     }
 
     const updated = await this.expenseRepo.updateById(id, {

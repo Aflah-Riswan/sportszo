@@ -5,7 +5,9 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  Gift,
   Home,
+  Package,
   Plus,
   Receipt,
   Search,
@@ -20,10 +22,21 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { expenseApi } from '../services/expense.service';
-import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
+import { inventoryApi } from '../services/inventory.service';
+import { Expense, ExpenseCategory, ExpenseSummary, Product, SponsorType } from '../types';
 import { formatDateOnly, formatINR } from '../utils/format';
 
-type ShopExpenseCat = 'ELECTRICITY' | 'RENT' | 'SALARY' | 'MAINTENANCE' | 'OTHER';
+type ShopExpenseCat = 'ELECTRICITY' | 'RENT' | 'SALARY' | 'MAINTENANCE' | 'SPONSORSHIP' | 'OTHER';
+
+interface SponsorItemDraft {
+  uid: string;
+  productId: string;
+  variantId: string;
+  itemName: string;
+  maxStock: number;
+  quantity: string;
+  unitCost: number;
+}
 
 const SHOP_EXPENSE_CATEGORIES: Array<{
   value: ShopExpenseCat;
@@ -71,6 +84,15 @@ const SHOP_EXPENSE_CATEGORIES: Array<{
     icon: Wrench,
   },
   {
+    value: 'SPONSORSHIP',
+    label: 'Sponsorship',
+    placeholder: 'e.g. EYCC Tournament Jersey / Cash Sponsor',
+    paidToLabel: 'Sponsored To (Team / Event)',
+    paidToPlaceholder: 'e.g. EYCC Club / Local Tournament',
+    badgeClass: 'bg-pink-100 text-pink-900',
+    icon: Gift,
+  },
+  {
     value: 'OTHER',
     label: 'Other Expense',
     placeholder: 'e.g. Carry Bags, Tea, Internet Bill',
@@ -115,6 +137,16 @@ export const ShopExpensesPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Sponsorship (Cash / Product Stock / Both)
+  const [sponsorType, setSponsorType] = useState<SponsorType>('CASH');
+  const [sponsorCashAmount, setSponsorCashAmount] = useState('');
+  const [sponsorItems, setSponsorItems] = useState<SponsorItemDraft[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [sponsorSearch, setSponsorSearch] = useState('');
+  const [selectedProdId, setSelectedProdId] = useState('');
+  const [selectedVarId, setSelectedVarId] = useState('');
+  const [sponsorItemQty, setSponsorItemQty] = useState('1');
+
   // Mark Deleted Modal
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
@@ -151,6 +183,7 @@ export const ShopExpensesPage: React.FC = () => {
       RENT: 0,
       SALARY: 0,
       MAINTENANCE: 0,
+      SPONSORSHIP: 0,
       OTHER: 0,
     };
     expenses.forEach((e) => {
@@ -165,6 +198,80 @@ export const ShopExpensesPage: React.FC = () => {
   const selectedCatMeta =
     SHOP_EXPENSE_CATEGORIES.find((c) => c.value === category) || SHOP_EXPENSE_CATEGORIES[0];
 
+  const loadSponsorProducts = useCallback(async () => {
+    try {
+      const res = await inventoryApi.getProducts({ limit: 200 });
+      const activeProds = res.items.filter((p) => !p.isCustomService && p.variants.length > 0);
+      setCatalogProducts(activeProds);
+      if (activeProds.length > 0) {
+        setSelectedProdId(activeProds[0]._id);
+        setSelectedVarId(activeProds[0].variants[0]?._id || '');
+      }
+    } catch {
+      // ignore non-blocking
+    }
+  }, []);
+
+  const filteredSponsorProducts = useMemo(() => {
+    const q = sponsorSearch.trim().toLowerCase();
+    if (!q) return catalogProducts;
+    return catalogProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.categoryName || '').toLowerCase().includes(q) ||
+        p.variants.some((v) => v.variantLabel.toLowerCase().includes(q))
+    );
+  }, [catalogProducts, sponsorSearch]);
+
+  const selectedSponsorProduct = useMemo(
+    () => catalogProducts.find((p) => p._id === selectedProdId) || null,
+    [catalogProducts, selectedProdId]
+  );
+
+  const handleAddSponsorItem = () => {
+    if (!selectedSponsorProduct) return;
+    const variant =
+      selectedSponsorProduct.variants.find((v) => v._id === selectedVarId) ||
+      selectedSponsorProduct.variants[0];
+    if (!variant) return;
+    const qty = Math.max(1, parseInt(sponsorItemQty, 10) || 1);
+    if (variant.stockQty < qty) {
+      setFormError(
+        `Only ${variant.stockQty} unit(s) in stock for ${selectedSponsorProduct.name} (${variant.variantLabel}).`
+      );
+      return;
+    }
+    setFormError(null);
+    setSponsorItems((prev) => {
+      const existingIdx = prev.findIndex((it) => it.variantId === variant._id);
+      if (existingIdx >= 0) {
+        const nextQty = prev[existingIdx].quantity
+          ? Number(prev[existingIdx].quantity) + qty
+          : qty;
+        if (nextQty > variant.stockQty) {
+          setFormError(`Maximum available stock is ${variant.stockQty}.`);
+          return prev;
+        }
+        return prev.map((it, idx) =>
+          idx === existingIdx ? { ...it, quantity: String(nextQty) } : it
+        );
+      }
+      return [
+        ...prev,
+        {
+          uid: `${variant._id}-${Date.now()}`,
+          productId: selectedSponsorProduct._id,
+          variantId: variant._id,
+          itemName: `${selectedSponsorProduct.name} (${variant.variantLabel})`,
+          maxStock: variant.stockQty,
+          quantity: String(qty),
+          unitCost: variant.costPrice ?? 0,
+        },
+      ];
+    });
+    setSponsorItemQty('1');
+  };
+
   const openAddModal = (presetCat: ShopExpenseCat = 'ELECTRICITY') => {
     setFormError(null);
     setCategory(presetCat);
@@ -174,6 +281,12 @@ export const ShopExpensesPage: React.FC = () => {
     setPaymentMethod('CASH');
     setExpenseDate(new Date().toISOString().slice(0, 10));
     setNotes('');
+    setSponsorType('CASH');
+    setSponsorCashAmount('');
+    setSponsorItems([]);
+    setSponsorSearch('');
+    setSponsorItemQty('1');
+    loadSponsorProducts();
     setShowAddModal(true);
   };
 
@@ -181,8 +294,59 @@ export const ShopExpensesPage: React.FC = () => {
     e.preventDefault();
     setFormError(null);
 
+    if (!title.trim()) {
+      setFormError('Please enter an expense title.');
+      return;
+    }
+
+    if (category === 'SPONSORSHIP') {
+      const usesProducts = sponsorType === 'PRODUCT' || sponsorType === 'BOTH';
+      const usesCash = sponsorType === 'CASH' || sponsorType === 'BOTH';
+      const cashVal = Number(sponsorType === 'CASH' ? amount : sponsorCashAmount) || 0;
+
+      if (usesProducts && sponsorItems.length === 0) {
+        setFormError('Please add at least one product to sponsor from inventory.');
+        return;
+      }
+      if (usesCash && cashVal <= 0) {
+        setFormError('Please enter a cash sponsorship amount greater than 0.');
+        return;
+      }
+
+      setSaving(true);
+      try {
+        await expenseApi.create({
+          title: title.trim(),
+          category: 'SPONSORSHIP',
+          sponsorType,
+          amount: sponsorType === 'CASH' ? cashVal : 0,
+          sponsorCashAmount: usesCash ? cashVal : 0,
+          items: usesProducts
+            ? sponsorItems.map((it) => ({
+                itemName: it.itemName,
+                quantity: Math.max(1, parseInt(it.quantity, 10) || 1),
+                unitPrice: isAdmin ? Math.max(0, it.unitCost) : 0,
+                productId: it.productId,
+                variantId: it.variantId,
+              }))
+            : undefined,
+          paymentMethod,
+          expenseDate,
+          paidTo: paidTo.trim() || undefined,
+          notes: notes.trim() || undefined,
+        });
+        setShowAddModal(false);
+        await loadExpenses();
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : 'Failed to save sponsorship');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     const amt = Number(amount);
-    if (!title.trim() || !Number.isFinite(amt) || amt <= 0) {
+    if (!Number.isFinite(amt) || amt <= 0) {
       setFormError('Please enter an expense title and amount greater than 0.');
       return;
     }
@@ -230,7 +394,8 @@ export const ShopExpensesPage: React.FC = () => {
   };
 
   const getCatMeta = (cat: ExpenseCategory) =>
-    SHOP_EXPENSE_CATEGORIES.find((c) => c.value === cat) || SHOP_EXPENSE_CATEGORIES[4];
+    SHOP_EXPENSE_CATEGORIES.find((c) => c.value === cat) ||
+    SHOP_EXPENSE_CATEGORIES[SHOP_EXPENSE_CATEGORIES.length - 1];
 
   const isDetailsVisible = (id: string) => {
     if (cardDetailOverrides[id] !== undefined) return cardDetailOverrides[id];
@@ -304,7 +469,7 @@ export const ShopExpensesPage: React.FC = () => {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 max-sm:gap-2.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 max-sm:gap-2.5">
         <div className="bg-gradient-to-br from-fuchsia-50 to-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-fuchsia-200/90 shadow-xs max-sm:col-span-2 min-w-0">
           <div className="flex items-center justify-between gap-1 text-fuchsia-900">
             <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
@@ -354,6 +519,18 @@ export const ShopExpensesPage: React.FC = () => {
           </div>
           <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
             {formatINR(categoryTotals.SALARY)}
+          </p>
+        </div>
+
+        <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-pink-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-pink-800">
+            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase leading-tight">
+              Sponsorship
+            </span>
+            <Gift className="w-4 h-4 shrink-0" />
+          </div>
+          <p className="text-xl max-sm:text-lg font-extrabold text-slate-900 mt-1.5 truncate">
+            {formatINR(categoryTotals.SPONSORSHIP)}
           </p>
         </div>
 
@@ -499,7 +676,36 @@ export const ShopExpensesPage: React.FC = () => {
                     <p className="text-xs max-sm:text-[11px] text-slate-500">
                       Date: {formatDateOnly(exp.expenseDate)} • By{' '}
                       <strong className="text-slate-700">{exp.recordedByName}</strong>
+                      {exp.category === 'SPONSORSHIP' && exp.sponsorType && (
+                        <span className="ml-2 px-2 py-0.5 rounded-md bg-pink-50 border border-pink-200 text-pink-800 font-bold text-[10px]">
+                          {exp.sponsorType === 'PRODUCT'
+                            ? 'Product Stock'
+                            : exp.sponsorType === 'BOTH'
+                              ? 'Product + Cash'
+                              : 'Cash Sponsor'}
+                        </span>
+                      )}
                     </p>
+                    {exp.category === 'SPONSORSHIP' && exp.items && exp.items.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {exp.items.map((it, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-50/70 border border-pink-200 text-[11px] font-semibold text-pink-950"
+                          >
+                            <Package className="w-3 h-3 text-pink-700" />
+                            <span>
+                              {it.quantity}× {it.itemName}
+                            </span>
+                            {isAdmin && it.lineTotal > 0 && (
+                              <span className="text-pink-700 font-bold">
+                                ({formatINR(it.lineTotal)})
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 max-sm:pt-2 max-sm:border-t max-sm:border-slate-100">
@@ -639,21 +845,41 @@ export const ShopExpensesPage: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Amount (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    required
-                    placeholder="0.00"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
-                  />
-                </div>
+                {(category !== 'SPONSORSHIP' || sponsorType === 'CASH') && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Amount (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      placeholder="0.00"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                  </div>
+                )}
+
+                {category === 'SPONSORSHIP' && sponsorType === 'BOTH' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Cash Given (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      placeholder="0.00"
+                      value={sponsorCashAmount}
+                      onChange={(e) => setSponsorCashAmount(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -679,6 +905,163 @@ export const ShopExpensesPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {category === 'SPONSORSHIP' && (
+                <div className="p-3.5 rounded-2xl bg-pink-50/70 border border-pink-200 space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-pink-950 mb-1.5">
+                      What are you sponsoring? *
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'CASH', label: 'Cash Only' },
+                          { id: 'PRODUCT', label: 'Product Stock' },
+                          { id: 'BOTH', label: 'Product + Cash' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSponsorType(opt.id)}
+                          className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all ${
+                            sponsorType === opt.id
+                              ? 'bg-pink-600 border-pink-600 text-white shadow-xs'
+                              : 'bg-white border-pink-200 text-pink-900 hover:bg-pink-100/60'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {(sponsorType === 'PRODUCT' || sponsorType === 'BOTH') && (
+                    <div className="space-y-2.5">
+                      <input
+                        type="text"
+                        value={sponsorSearch}
+                        onChange={(e) => setSponsorSearch(e.target.value)}
+                        placeholder="Filter inventory products..."
+                        className="w-full px-3 py-2 rounded-xl border border-pink-200 bg-white text-xs"
+                      />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Product
+                          </label>
+                          <select
+                            value={selectedProdId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              setSelectedProdId(nextId);
+                              const found = catalogProducts.find((p) => p._id === nextId);
+                              setSelectedVarId(found?.variants[0]?._id || '');
+                            }}
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                          >
+                            {filteredSponsorProducts.map((p) => (
+                              <option key={p._id} value={p._id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Variant &amp; Stock
+                          </label>
+                          <select
+                            value={selectedVarId}
+                            onChange={(e) => setSelectedVarId(e.target.value)}
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                          >
+                            {(selectedSponsorProduct?.variants || []).map((v) => (
+                              <option key={v._id} value={v._id}>
+                                {v.variantLabel} ({v.stockQty} left
+                                {isAdmin ? ` • Cost ${formatINR(v.costPrice ?? 0)}` : ''})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex items-end gap-1.5">
+                          <div className="w-16">
+                            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                              Qty
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={sponsorItemQty}
+                              onChange={(e) => setSponsorItemQty(e.target.value)}
+                              className="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs bg-white text-center font-bold"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleAddSponsorItem}
+                            className="px-3 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shrink-0"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      </div>
+
+                      {sponsorItems.length > 0 && (
+                        <div className="space-y-1.5 bg-white rounded-xl border border-pink-200 p-2.5">
+                          {sponsorItems.map((it) => {
+                            const qtyNum = Math.max(1, parseInt(it.quantity, 10) || 1);
+                            return (
+                              <div
+                                key={it.uid}
+                                className="flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span className="font-semibold text-slate-800 truncate">
+                                  {qtyNum}× {it.itemName}
+                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {isAdmin && (
+                                    <span className="font-bold text-pink-800">
+                                      Cost: {formatINR(it.unitCost * qtyNum)}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSponsorItems((prev) =>
+                                        prev.filter((x) => x.uid !== it.uid)
+                                      )
+                                    }
+                                    className="text-rose-600 hover:text-rose-800"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {isAdmin && (
+                            <p className="text-[11px] font-bold text-pink-900 pt-1 border-t border-pink-100">
+                              Sponsored Stock Cost:{' '}
+                              {formatINR(
+                                sponsorItems.reduce(
+                                  (s, it) =>
+                                    s + it.unitCost * Math.max(1, parseInt(it.quantity, 10) || 1),
+                                  0
+                                )
+                              )}{' '}
+                              (deducted from stock &amp; recorded in expenses)
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

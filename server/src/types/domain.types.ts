@@ -10,7 +10,8 @@ export type StockMovementType =
   | 'VOID_RETURN'
   | 'DAMAGED'
   | 'SELLER_RETURN'
-  | 'CUSTOMER_RETURN';
+  | 'CUSTOMER_RETURN'
+  | 'SPONSORSHIP';
 
 export type PrintFormat = 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
 
@@ -199,8 +200,10 @@ export type ExpenseCategory =
   | 'RENT'
   | 'SALARY'
   | 'MAINTENANCE'
+  | 'SPONSORSHIP'
   | 'OTHER';
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
+export type SponsorType = 'CASH' | 'PRODUCT' | 'BOTH';
 
 export interface IPurchaseItem {
   itemName: string;
@@ -249,6 +252,8 @@ export interface IExpense {
   expenseDate: Date;
   supplierName?: string;
   paidTo?: string;
+  sponsorType?: SponsorType;
+  sponsorCashAmount?: number;
   items?: IPurchaseItem[];
   payments?: IPurchasePayment[];
   returns?: ISellerReturn[];

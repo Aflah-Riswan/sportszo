@@ -57,7 +57,9 @@ export class ExpenseRepository
     } else if (filter.categoryGroup === 'PURCHASES') {
       query.category = 'STOCK_PURCHASE';
     } else if (filter.categoryGroup === 'SHOP_EXPENSES') {
-      query.category = { $in: ['ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'OTHER'] };
+      query.category = {
+        $in: ['ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'SPONSORSHIP', 'OTHER'],
+      };
     }
     if (filter.paymentMethod) query.paymentMethod = filter.paymentMethod;
     if (filter.supplierName && filter.supplierName.trim()) {

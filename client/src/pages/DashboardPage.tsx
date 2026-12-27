@@ -358,7 +358,7 @@ export const DashboardPage: React.FC = () => {
             {formatINR(otherExpenses)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            {otherExpenseCount} entry(s) • Electricity, Rent, Salary
+            {otherExpenseCount} entry(s) • Rent, Power, Salary, Sponsor
           </p>
         </Link>
 

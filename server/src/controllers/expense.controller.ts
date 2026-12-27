@@ -12,21 +12,53 @@ import { IExpenseService } from '../types/service.types';
 import { ForbiddenError } from '../utils/appError';
 import { asyncHandler } from '../utils/asyncHandler';
 
+function sanitizeExpenseForStaff(expense: any) {
+  if (!expense || expense.category !== 'SPONSORSHIP') return expense;
+  const hasItems = Array.isArray(expense.items) && expense.items.length > 0;
+  if (!hasItems) return expense;
+  // Hide product purchase cost from Staff while preserving cash sponsor value
+  const safeCash = expense.sponsorCashAmount ?? 0;
+  return {
+    ...expense,
+    amount: safeCash,
+    grossAmount: safeCash,
+    totalAmount: safeCash,
+    paidAmount: safeCash,
+    items: expense.items.map(({ unitPrice: _u, lineTotal: _lt, ...it }: any) => ({
+      ...it,
+      unitPrice: 0,
+      lineTotal: 0,
+    })),
+  };
+}
+
 export class ExpenseController {
   constructor(private readonly expenseService: IExpenseService) {}
 
   create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
-    const dto = req.body as CreateExpenseDto;
-    if (req.owner?.role === 'STAFF' && dto.category === 'STOCK_PURCHASE') {
+    const rawDto = req.body as CreateExpenseDto;
+    const isStaff = req.owner?.role === 'STAFF';
+    if (isStaff && rawDto.category === 'STOCK_PURCHASE') {
       throw new ForbiddenError('Staff can only add shop expenses, not stock purchases');
     }
+
+    const dto: CreateExpenseDto =
+      isStaff && rawDto.category === 'SPONSORSHIP' && rawDto.items
+        ? {
+            ...rawDto,
+            items: rawDto.items.map((it) => ({ ...it, unitPrice: 0 })),
+          }
+        : rawDto;
 
     const expense = await this.expenseService.createExpense(
       dto,
       req.owner!.id,
       req.owner!.name
     );
-    res.status(201).json({ success: true, data: expense });
+    res.status(201).json({
+      success: true,
+      data: isStaff ? sanitizeExpenseForStaff(expense) : expense,
+    });
   });
 
   list = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
@@ -71,6 +103,21 @@ export class ExpenseController {
       page: req.query.page ? Number(req.query.page) : 1,
       limit: req.query.limit ? Number(req.query.limit) : 100,
     });
+
+    if (isStaff) {
+      res.status(200).json({
+        success: true,
+        data: {
+          ...result,
+          expenses: {
+            ...result.expenses,
+            items: result.expenses.items.map(sanitizeExpenseForStaff),
+          },
+          sellerSummaries: [],
+        },
+      });
+      return;
+    }
 
     res.status(200).json({ success: true, data: result });
   });

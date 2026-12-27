@@ -172,7 +172,16 @@ export interface StockMovement {
   _id: string;
   variantId: string;
   productId: string;
-  type: 'IN' | 'OUT' | 'ADJUSTMENT' | 'SALE' | 'VOID_RETURN' | 'DAMAGED' | 'SELLER_RETURN' | 'CUSTOMER_RETURN';
+  type:
+    | 'IN'
+    | 'OUT'
+    | 'ADJUSTMENT'
+    | 'SALE'
+    | 'VOID_RETURN'
+    | 'DAMAGED'
+    | 'SELLER_RETURN'
+    | 'CUSTOMER_RETURN'
+    | 'SPONSORSHIP';
   quantityChange: number;
   previousStock: number;
   newStock: number;
@@ -252,8 +261,10 @@ export type ExpenseCategory =
   | 'RENT'
   | 'SALARY'
   | 'MAINTENANCE'
+  | 'SPONSORSHIP'
   | 'OTHER';
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
+export type SponsorType = 'CASH' | 'PRODUCT' | 'BOTH';
 
 export interface PurchaseItem {
   itemName: string;
@@ -302,6 +313,8 @@ export interface Expense {
   expenseDate: string;
   supplierName?: string;
   paidTo?: string;
+  sponsorType?: SponsorType;
+  sponsorCashAmount?: number;
   items?: PurchaseItem[];
   payments?: PurchasePayment[];
   returns?: SellerReturn[];

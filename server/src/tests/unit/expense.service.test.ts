@@ -424,4 +424,68 @@ describe('ExpenseService', () => {
     expect(stockStore['var-b'].stockQty).toBe(0); // clamped safely at 0 without failing
     expect(stockMovementRepo.create).toHaveBeenCalledTimes(4); // 2 IN + 2 OUT
   });
+
+  it('records product & cash sponsorship in expenses, deducts stock, and restores stock if soft-deleted', async () => {
+    const { expenseRepo, stockMovementRepo } = createRepoMocks();
+    const stockStore: Record<string, { stockQty: number; productId: string; costPrice: number }> = {
+      'var-s1': { stockQty: 8, productId: 'prod-1', costPrice: 350 },
+    };
+
+    const variantRepo = {
+      findById: vi.fn(async (id: string) => {
+        const s = stockStore[id];
+        if (!s) return null;
+        return { _id: id, productId: s.productId, stockQty: s.stockQty, costPrice: s.costPrice, isActive: true };
+      }),
+      adjustStockAtomic: vi.fn(async (id: string, delta: number) => {
+        const s = stockStore[id];
+        if (!s) return null;
+        if (delta < 0 && s.stockQty < Math.abs(delta)) return null;
+        s.stockQty += delta;
+        return { _id: id, productId: s.productId, stockQty: s.stockQty };
+      }),
+    } as unknown as IVariantRepository;
+
+    const productRepo = { findById: vi.fn() } as unknown as IProductRepository;
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    // 2 jerseys sponsored (cost 350 each = 700) + 500 cash
+    const sponsor = await service.createExpense(
+      {
+        title: 'EYCC Tournament Sponsor',
+        category: 'SPONSORSHIP',
+        paidTo: 'EYCC Club',
+        paymentMethod: 'CASH',
+        sponsorType: 'BOTH',
+        sponsorCashAmount: 500,
+        items: [
+          {
+            itemName: 'Match Jersey (L / Blue)',
+            quantity: 2,
+            unitPrice: 0, // falls back to variant costPrice (350)
+            variantId: 'var-s1',
+            productId: 'prod-1',
+          },
+        ],
+      },
+      'owner-1',
+      'Mufeed'
+    );
+
+    expect(sponsor.category).toBe('SPONSORSHIP');
+    expect(sponsor.sponsorType).toBe('BOTH');
+    expect(sponsor.amount).toBe(1200); // 2 * 350 + 500
+    expect(sponsor.cashPaidAmount).toBe(500);
+    expect(stockStore['var-s1'].stockQty).toBe(6); // 8 - 2
+
+    // Deleting sponsorship restores sponsored stock
+    const deleted = await service.softDeleteExpense(
+      sponsor._id,
+      { reason: 'Tournament cancelled' },
+      'owner-1',
+      'Mufeed'
+    );
+    expect(deleted.status).toBe('DELETED');
+    expect(stockStore['var-s1'].stockQty).toBe(8);
+  });
 });

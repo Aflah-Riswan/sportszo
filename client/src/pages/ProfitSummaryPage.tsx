@@ -366,7 +366,9 @@ export const ProfitSummaryPage: React.FC = () => {
           <p className="text-xl sm:text-2xl font-extrabold text-fuchsia-950 mt-1">
             {formatINR(otherExpense)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Electricity, Rent, Salary &amp; Other</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            Electricity, Rent, Salary, Sponsorship &amp; Other
+          </p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-xs">
