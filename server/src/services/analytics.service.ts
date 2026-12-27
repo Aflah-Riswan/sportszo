@@ -2,6 +2,7 @@ import {
   IBillRepository,
   IExpenseRepository,
   IVariantRepository,
+  ProfitSummaryFilter,
 } from '../types/repository.types';
 import { DailyTrendPoint, IAnalyticsService } from '../types/service.types';
 
@@ -144,6 +145,46 @@ export class AnalyticsService implements IAnalyticsService {
         totalDamagedUnits,
         damagedVariants,
       },
+    };
+  }
+
+  async getProfitSummary(filter: ProfitSummaryFilter) {
+    const [periodSummary, expenseSummary, items] = await Promise.all([
+      this.billRepo.getPaymentSummary({
+        startDate: filter.startDate,
+        endDate: filter.endDate,
+      }),
+      this.expenseRepo.getExpenseSummary({
+        startDate: filter.startDate,
+        endDate: filter.endDate,
+      }),
+      this.billRepo.getItemProfitBreakdown(filter),
+    ]);
+
+    const itemSummary = items.reduce(
+      (acc, row) => ({
+        qtySold: acc.qtySold + row.qtySold,
+        itemSales: acc.itemSales + row.totalSales,
+        itemCost: acc.itemCost + row.totalCost,
+        itemDiscount: acc.itemDiscount + row.totalDiscount,
+        itemProfit: acc.itemProfit + row.totalProfit,
+        billCount: Math.max(acc.billCount, row.billCount),
+      }),
+      {
+        qtySold: 0,
+        itemSales: 0,
+        itemCost: 0,
+        itemDiscount: 0,
+        itemProfit: 0,
+        billCount: 0,
+      }
+    );
+
+    return {
+      periodSummary,
+      expenseSummary,
+      itemSummary,
+      items,
     };
   }
 }

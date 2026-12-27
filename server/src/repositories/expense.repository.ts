@@ -146,6 +146,18 @@ export class ExpenseRepository
               ],
             },
           },
+          stockBilledAmount: {
+            $sum: {
+              $cond: [
+                { $eq: ['$category', 'STOCK_PURCHASE'] },
+                { $ifNull: ['$totalAmount', '$amount'] },
+                0,
+              ],
+            },
+          },
+          stockPurchaseCount: {
+            $sum: { $cond: [{ $eq: ['$category', 'STOCK_PURCHASE'] }, 1, 0] },
+          },
           shopExpenseAmount: {
             $sum: {
               $cond: [
@@ -154,6 +166,9 @@ export class ExpenseRepository
                 0,
               ],
             },
+          },
+          shopExpenseCount: {
+            $sum: { $cond: [{ $ne: ['$category', 'STOCK_PURCHASE'] }, 1, 0] },
           },
           cashAmount: {
             $sum: {
@@ -189,7 +204,10 @@ export class ExpenseRepository
         totalRemaining: 0,
         totalReturned: 0,
         stockPurchaseAmount: 0,
+        stockBilledAmount: 0,
+        stockPurchaseCount: 0,
         shopExpenseAmount: 0,
+        shopExpenseCount: 0,
         cashAmount: 0,
         upiAmount: 0,
         bankAmount: 0,

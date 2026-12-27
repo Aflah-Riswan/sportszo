@@ -7,6 +7,7 @@ export function createAnalyticsRoutes(controller: AnalyticsController): Router {
 
   router.use(authenticateOwner, requireAdmin);
   router.get('/dashboard', controller.dashboard);
+  router.get('/profit-summary', controller.profitSummary);
 
   return router;
 }

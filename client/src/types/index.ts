@@ -320,12 +320,43 @@ export interface ExpenseSummary {
   totalRemaining?: number;
   totalReturned?: number;
   stockPurchaseAmount?: number;
+  stockBilledAmount?: number;
+  stockPurchaseCount?: number;
   shopExpenseAmount?: number;
+  shopExpenseCount?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;
   expenseCount: number;
   pendingCount?: number;
+}
+
+export interface ItemProfitBreakdownRow {
+  productId?: string;
+  variantId?: string;
+  productName: string;
+  variantLabel: string;
+  categoryName: string;
+  qtySold: number;
+  totalSales: number;
+  totalCost: number;
+  totalDiscount: number;
+  totalProfit: number;
+  billCount: number;
+}
+
+export interface ProfitSummaryReport {
+  periodSummary: PaymentChannelSummary;
+  expenseSummary: ExpenseSummary;
+  itemSummary: {
+    qtySold: number;
+    itemSales: number;
+    itemCost: number;
+    itemDiscount: number;
+    itemProfit: number;
+    billCount: number;
+  };
+  items: ItemProfitBreakdownRow[];
 }
 
 export interface DailyTrendPoint {

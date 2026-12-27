@@ -104,6 +104,28 @@ export interface IVariantRepository extends IBaseRepository<IProductVariant> {
   searchVariants(query: string, limit?: number): Promise<IVariantWithProduct[]>;
 }
 
+export interface ProfitSummaryFilter {
+  startDate?: Date;
+  endDate?: Date;
+  categoryId?: string;
+  productId?: string;
+  search?: string;
+}
+
+export interface ItemProfitBreakdownRow {
+  productId?: string;
+  variantId?: string;
+  productName: string;
+  variantLabel: string;
+  categoryName: string;
+  qtySold: number;
+  totalSales: number;
+  totalCost: number;
+  totalDiscount: number;
+  totalProfit: number;
+  billCount: number;
+}
+
 export interface IBillRepository extends IBaseRepository<IBill> {
   findAllWithFilter(filter: BillQueryFilter): Promise<PaginatedResult<IBill>>;
   findByBillNumber(billNumber: string): Promise<IBill | null>;
@@ -141,6 +163,7 @@ export interface IBillRepository extends IBaseRepository<IBill> {
       billCount: number;
     }>
   >;
+  getItemProfitBreakdown(filter: ProfitSummaryFilter): Promise<ItemProfitBreakdownRow[]>;
 }
 
 export interface ExpenseQueryFilter {
@@ -163,7 +186,10 @@ export interface ExpenseSummary {
   totalRemaining?: number;
   totalReturned?: number;
   stockPurchaseAmount?: number;
+  stockBilledAmount?: number;
+  stockPurchaseCount?: number;
   shopExpenseAmount?: number;
+  shopExpenseCount?: number;
   cashAmount: number;
   upiAmount: number;
   bankAmount: number;

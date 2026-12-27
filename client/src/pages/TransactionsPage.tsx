@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Ban,
   Banknote,
@@ -37,6 +38,8 @@ const PAYMENT_FILTERS: Array<{ value: '' | PaymentMethod; label: string }> = [
 
 export const TransactionsPage: React.FC = () => {
   const { settings } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialPayment = (searchParams.get('paymentMethod') || '') as '' | PaymentMethod;
   const [bills, setBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<PaymentChannelSummary>({
     totalCash: 0,
@@ -56,7 +59,7 @@ export const TransactionsPage: React.FC = () => {
   const [owners, setOwners] = useState<Owner[]>([]);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
 
-  const [paymentFilter, setPaymentFilter] = useState<'' | PaymentMethod>('');
+  const [paymentFilter, setPaymentFilter] = useState<'' | PaymentMethod>(initialPayment);
   const [ownerFilter, setOwnerFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');

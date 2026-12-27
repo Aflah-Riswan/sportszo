@@ -7,6 +7,7 @@ import {
   Package,
   Settings,
   LogOut,
+  TrendingUp,
   Trophy,
   Wallet,
   PlusCircle,
@@ -85,6 +86,15 @@ export const SIDEBAR_NAV_ITEMS = [
   },
   NAV_ITEMS[3],
   NAV_ITEMS[4],
+  {
+    to: '/profit-summary',
+    label: 'Profit Summary',
+    shortLabel: 'Profit',
+    icon: TrendingUp,
+    activeClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+    iconActiveClass: 'bg-emerald-600 text-white',
+    iconIdleClass: 'bg-emerald-50 text-emerald-600',
+  },
   NAV_ITEMS[5],
 ];
 

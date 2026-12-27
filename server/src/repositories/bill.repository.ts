@@ -1,11 +1,15 @@
 import { Types } from 'mongoose';
 import { BillDocument, BillModel } from '../models/bill.model';
+import { CategoryModel } from '../models/category.model';
+import { ProductModel } from '../models/product.model';
 import { IBill } from '../types/domain.types';
 import {
   BillQueryFilter,
   IBillRepository,
+  ItemProfitBreakdownRow,
   PaginatedResult,
   PaymentChannelSummary,
+  ProfitSummaryFilter,
 } from '../types/repository.types';
 import { BaseRepository } from './base.repository';
 
@@ -300,5 +304,120 @@ export class BillRepository
         },
       },
     ]);
+  }
+
+  async getItemProfitBreakdown(
+    filter: ProfitSummaryFilter
+  ): Promise<ItemProfitBreakdownRow[]> {
+    const billMatch: Record<string, unknown> = {
+      status: 'COMPLETED',
+      paymentMethod: { $ne: 'CARE_OF' },
+    };
+    if (filter.startDate || filter.endDate) {
+      const dateQuery: Record<string, Date> = {};
+      if (filter.startDate) dateQuery.$gte = filter.startDate;
+      if (filter.endDate) dateQuery.$lte = filter.endDate;
+      billMatch.createdAt = dateQuery;
+    }
+
+    const pipeline: any[] = [{ $match: billMatch }, { $unwind: '$items' }];
+
+    if (filter.productId && Types.ObjectId.isValid(filter.productId)) {
+      pipeline.push({
+        $match: { 'items.productId': new Types.ObjectId(filter.productId) },
+      });
+    }
+
+    if (filter.search?.trim()) {
+      const rx = new RegExp(
+        filter.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        'i'
+      );
+      pipeline.push({
+        $match: {
+          $or: [
+            { 'items.productName': rx },
+            { 'items.variantLabel': rx },
+            { 'items.sku': rx },
+          ],
+        },
+      });
+    }
+
+    pipeline.push(
+      {
+        $lookup: {
+          from: ProductModel.collection.name,
+          localField: 'items.productId',
+          foreignField: '_id',
+          as: 'productDoc',
+        },
+      },
+      {
+        $unwind: {
+          path: '$productDoc',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $lookup: {
+          from: CategoryModel.collection.name,
+          localField: 'productDoc.categoryId',
+          foreignField: '_id',
+          as: 'categoryDoc',
+        },
+      },
+      {
+        $unwind: {
+          path: '$categoryDoc',
+          preserveNullAndEmptyArrays: true,
+        },
+      }
+    );
+
+    if (filter.categoryId && Types.ObjectId.isValid(filter.categoryId)) {
+      pipeline.push({
+        $match: { 'productDoc.categoryId': new Types.ObjectId(filter.categoryId) },
+      });
+    }
+
+    pipeline.push(
+      {
+        $group: {
+          _id: {
+            productId: { $ifNull: [{ $toString: '$items.productId' }, ''] },
+            variantId: { $ifNull: [{ $toString: '$items.variantId' }, ''] },
+            productName: '$items.productName',
+            variantLabel: '$items.variantLabel',
+          },
+          categoryName: { $first: { $ifNull: ['$categoryDoc.name', 'Custom / Uncategorized'] } },
+          qtySold: { $sum: '$items.quantity' },
+          totalSales: { $sum: '$items.lineTotal' },
+          totalCost: { $sum: { $ifNull: ['$items.lineCost', 0] } },
+          totalDiscount: { $sum: { $ifNull: ['$items.itemDiscount', 0] } },
+          totalProfit: { $sum: { $ifNull: ['$items.lineProfit', 0] } },
+          billIds: { $addToSet: '$_id' },
+        },
+      },
+      { $sort: { totalProfit: -1, totalSales: -1 } },
+      {
+        $project: {
+          _id: 0,
+          productId: { $cond: [{ $eq: ['$_id.productId', ''] }, undefined, '$_id.productId'] },
+          variantId: { $cond: [{ $eq: ['$_id.variantId', ''] }, undefined, '$_id.variantId'] },
+          productName: '$_id.productName',
+          variantLabel: '$_id.variantLabel',
+          categoryName: 1,
+          qtySold: 1,
+          totalSales: 1,
+          totalCost: 1,
+          totalDiscount: 1,
+          totalProfit: 1,
+          billCount: { $size: '$billIds' },
+        },
+      }
+    );
+
+    return this.model.aggregate(pipeline);
   }
 }

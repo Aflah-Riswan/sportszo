@@ -24,6 +24,9 @@ const InventoryPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
+const ProfitSummaryPage = lazy(() =>
+  import('./pages/ProfitSummaryPage').then((m) => ({ default: m.ProfitSummaryPage }))
+);
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -122,6 +125,14 @@ export const App: React.FC = () => {
                     element={
                       <AdminRoute>
                         <DashboardPage />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="profit-summary"
+                    element={
+                      <AdminRoute>
+                        <ProfitSummaryPage />
                       </AdminRoute>
                     }
                   />

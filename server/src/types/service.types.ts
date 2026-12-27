@@ -46,10 +46,12 @@ import {
   ExpenseQueryFilter,
   ExpenseSummary,
   IProductWithVariants,
+  ItemProfitBreakdownRow,
   IVariantWithProduct,
   PaginatedResult,
   PaymentChannelSummary,
   ProductQueryFilter,
+  ProfitSummaryFilter,
   SellerPayableSummary,
 } from './repository.types';
 
@@ -211,6 +213,19 @@ export interface IAnalyticsService {
       totalDamagedUnits: number;
       damagedVariants: IVariantWithProduct[];
     };
+  }>;
+  getProfitSummary(filter: ProfitSummaryFilter): Promise<{
+    periodSummary: PaymentChannelSummary;
+    expenseSummary: ExpenseSummary;
+    itemSummary: {
+      qtySold: number;
+      itemSales: number;
+      itemCost: number;
+      itemDiscount: number;
+      itemProfit: number;
+      billCount: number;
+    };
+    items: ItemProfitBreakdownRow[];
   }>;
 }
 
