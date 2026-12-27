@@ -18,10 +18,10 @@ import { useDebounce } from '../hooks/useDebounce';
 import { analyticsApi } from '../services/analytics.service';
 import { inventoryApi } from '../services/inventory.service';
 import { Category, Product, ProfitSummaryReport } from '../types';
-import { formatINR } from '../utils/format';
+import { formatDateTime, formatINR } from '../utils/format';
 
 type PeriodPreset = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom';
-type SortBy = 'profit' | 'sales' | 'qty';
+type SortBy = 'recent' | 'oldest' | 'sales' | 'profit' | 'qty';
 
 function toYmd(date: Date): string {
   const y = date.getFullYear();
@@ -73,7 +73,7 @@ export const ProfitSummaryPage: React.FC = () => {
   const [productId, setProductId] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 220);
-  const [sortBy, setSortBy] = useState<SortBy>('profit');
+  const [sortBy, setSortBy] = useState<SortBy>('recent');
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -125,7 +125,19 @@ export const ProfitSummaryPage: React.FC = () => {
   const sortedItems = useMemo(() => {
     if (!report) return [];
     const copy = [...report.items];
-    if (sortBy === 'sales') {
+    if (sortBy === 'recent') {
+      copy.sort((a, b) => {
+        const ta = a.lastSoldAt ? new Date(a.lastSoldAt).getTime() : 0;
+        const tb = b.lastSoldAt ? new Date(b.lastSoldAt).getTime() : 0;
+        return tb - ta;
+      });
+    } else if (sortBy === 'oldest') {
+      copy.sort((a, b) => {
+        const ta = a.firstSoldAt ? new Date(a.firstSoldAt).getTime() : 0;
+        const tb = b.firstSoldAt ? new Date(b.firstSoldAt).getTime() : 0;
+        return ta - tb;
+      });
+    } else if (sortBy === 'sales') {
       copy.sort((a, b) => b.totalSales - a.totalSales);
     } else if (sortBy === 'qty') {
       copy.sort((a, b) => b.qtySold - a.qtySold);
@@ -257,8 +269,10 @@ export const ProfitSummaryPage: React.FC = () => {
             onChange={(e) => setSortBy(e.target.value as SortBy)}
             className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium"
           >
-            <option value="profit">Sort: Highest Profit</option>
+            <option value="recent">Sort: Order of Sales (Latest First)</option>
+            <option value="oldest">Sort: Order of Sales (Oldest First)</option>
             <option value="sales">Sort: Highest Sales</option>
+            <option value="profit">Sort: Highest Profit</option>
             <option value="qty">Sort: Most Units Sold</option>
           </select>
         </div>
@@ -516,6 +530,7 @@ export const ProfitSummaryPage: React.FC = () => {
                           <p className="font-bold text-slate-900">{row.productName}</p>
                           <p className="text-xs text-slate-500">
                             {row.variantLabel} • {row.billCount} bill(s)
+                            {row.lastSoldAt ? ` • Last sold ${formatDateTime(row.lastSoldAt)}` : ''}
                           </p>
                         </td>
                         <td className="px-3 py-3">
@@ -573,6 +588,7 @@ export const ProfitSummaryPage: React.FC = () => {
                         <p className="font-bold text-sm text-slate-900 truncate">{row.productName}</p>
                         <p className="text-[11px] text-slate-500">
                           {row.variantLabel} • {row.categoryName} • Qty {row.qtySold}
+                          {row.lastSoldAt ? ` • ${formatDateTime(row.lastSoldAt)}` : ''}
                         </p>
                       </div>
                       <span

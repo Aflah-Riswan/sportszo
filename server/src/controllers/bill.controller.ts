@@ -9,7 +9,6 @@ import {
 import { IBill, PaymentMethod } from '../types/domain.types';
 import { AuthenticatedRequest } from '../types/express.types';
 import { IBillService } from '../types/service.types';
-import { ForbiddenError } from '../utils/appError';
 import { asyncHandler } from '../utils/asyncHandler';
 
 function sanitizeBillForStaff(bill: IBill): IBill {
@@ -46,11 +45,7 @@ export class BillController {
       paymentMethod: req.query.paymentMethod
         ? (String(req.query.paymentMethod) as PaymentMethod)
         : undefined,
-      ownerId: isStaff
-        ? req.owner!.id
-        : req.query.ownerId
-          ? String(req.query.ownerId)
-          : undefined,
+      ownerId: req.query.ownerId ? String(req.query.ownerId) : undefined,
       startDate,
       endDate,
       search: req.query.search ? String(req.query.search) : undefined,
@@ -80,9 +75,6 @@ export class BillController {
   getById = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const bill = await this.billService.getBillById(String(req.params.id));
     if (req.owner?.role === 'STAFF') {
-      if (bill.createdBy !== req.owner.id) {
-        throw new ForbiddenError('Staff can only view bills created by their account');
-      }
       res.status(200).json({ success: true, data: sanitizeBillForStaff(bill) });
       return;
     }

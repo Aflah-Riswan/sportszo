@@ -124,6 +124,8 @@ export interface ItemProfitBreakdownRow {
   totalDiscount: number;
   totalProfit: number;
   billCount: number;
+  firstSoldAt?: Date;
+  lastSoldAt?: Date;
 }
 
 export interface IBillRepository extends IBaseRepository<IBill> {

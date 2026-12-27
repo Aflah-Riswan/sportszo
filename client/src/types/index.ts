@@ -362,6 +362,8 @@ export interface ItemProfitBreakdownRow {
   totalDiscount: number;
   totalProfit: number;
   billCount: number;
+  firstSoldAt?: string;
+  lastSoldAt?: string;
 }
 
 export interface ProfitSummaryReport {

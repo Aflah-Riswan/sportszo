@@ -47,7 +47,6 @@ export const TransactionsPage: React.FC = () => {
   const { isAdmin, settings } = useAuth();
   const [searchParams] = useSearchParams();
   const initialPayment = (searchParams.get('paymentMethod') || '') as '' | PaymentMethod;
-  const defaultToday = !isAdmin && !initialPayment ? toLocalYmd(new Date()) : '';
   const [bills, setBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<PaymentChannelSummary>({
     totalCash: 0,
@@ -69,8 +68,8 @@ export const TransactionsPage: React.FC = () => {
 
   const [paymentFilter, setPaymentFilter] = useState<'' | PaymentMethod>(initialPayment);
   const [ownerFilter, setOwnerFilter] = useState('');
-  const [startDate, setStartDate] = useState(defaultToday);
-  const [endDate, setEndDate] = useState(defaultToday);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [loading, setLoading] = useState(true);
@@ -153,7 +152,7 @@ export const TransactionsPage: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-500">
             {isAdmin
               ? 'Track Hand Cash, QR Code & Care Of (Pay Later) bills — and export Excel / PDF reports.'
-              : 'View your total sales today, Hand Cash / QR breakdown, Care Of pending, and bill history.'}
+              : 'View all shop sales details, Hand Cash / QR breakdown, Care Of pending, and bill history.'}
           </p>
         </div>
 

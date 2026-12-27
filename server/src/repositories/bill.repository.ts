@@ -447,9 +447,11 @@ export class BillRepository
             },
           },
           billIds: { $addToSet: '$_id' },
+          firstSoldAt: { $min: '$createdAt' },
+          lastSoldAt: { $max: '$createdAt' },
         },
       },
-      { $sort: { totalProfit: -1, totalSales: -1 } },
+      { $sort: { lastSoldAt: -1, totalSales: -1 } },
       {
         $project: {
           _id: 0,
@@ -464,6 +466,8 @@ export class BillRepository
           totalDiscount: 1,
           totalProfit: 1,
           billCount: { $size: '$billIds' },
+          firstSoldAt: 1,
+          lastSoldAt: 1,
         },
       }
     );
