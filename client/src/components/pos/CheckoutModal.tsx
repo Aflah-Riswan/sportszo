@@ -32,7 +32,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onBillCreated,
 }) => {
   const { settings } = useAuth();
-  const { items, billDiscount, grandTotal, clearCart } = useCart();
+  const { items, grandTotal, clearCart } = useCart();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [splitCash, setSplitCash] = useState('');
@@ -126,7 +126,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           isCustomItem: it.isCustomItem,
           customNote: it.customNote,
         })),
-        billDiscount,
+        billDiscount: 0,
         paymentMethod,
         paymentBreakdown:
           paymentMethod === 'CASH'

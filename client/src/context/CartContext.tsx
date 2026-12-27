@@ -15,7 +15,7 @@ function loadSavedCart(): PersistedCart {
     const parsed = JSON.parse(raw) as PersistedCart;
     return {
       items: Array.isArray(parsed.items) ? parsed.items : [],
-      billDiscount: typeof parsed.billDiscount === 'number' ? parsed.billDiscount : 0,
+      billDiscount: 0,
     };
   } catch {
     return { items: [], billDiscount: 0 };

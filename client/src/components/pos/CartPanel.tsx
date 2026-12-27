@@ -10,8 +10,6 @@ interface CartPanelProps {
 export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
   const {
     items,
-    billDiscount,
-    setBillDiscount,
     updateQuantity,
     updateItemPriceAndDiscount,
     removeItem,
@@ -21,21 +19,20 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
     totalItemsCount,
   } = useCart();
 
+  const totalItemDiscount = items.reduce((sum, it) => sum + Math.max(0, it.itemDiscount || 0), 0);
+
   const billFloorErrors = items.reduce<string[]>((acc, item) => {
     if (item.mrp && item.minSellingPrice !== undefined) {
+      const lineNet = Math.max(0, item.quantity * item.unitPrice - (item.itemDiscount || 0));
+      const effectiveUnit = lineNet / item.quantity;
       if (item.unitPrice < item.minSellingPrice - 0.01) {
         acc.push(`${item.productName}: min ₹${item.minSellingPrice}`);
       } else if (item.unitPrice > item.mrp + 0.01) {
         acc.push(`${item.productName}: max MRP ₹${item.mrp}`);
-      } else if (subtotal > 0 && billDiscount > 0) {
-        const lineNet = Math.max(0, item.quantity * item.unitPrice - (item.itemDiscount || 0));
-        const share = (Math.min(subtotal, billDiscount) * lineNet) / subtotal;
-        const effectiveUnit = (lineNet - share) / item.quantity;
-        if (effectiveUnit < item.minSellingPrice - 0.01) {
-          acc.push(
-            `${item.productName}: discount drops unit price below min ₹${item.minSellingPrice}`
-          );
-        }
+      } else if (effectiveUnit < item.minSellingPrice - 0.01) {
+        acc.push(
+          `${item.productName}: discount drops price below min ₹${item.minSellingPrice}`
+        );
       }
     }
     return acc;
@@ -79,11 +76,16 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
         ) : (
           items.map((item) => {
             const lineGross = item.quantity * item.unitPrice;
-            const lineNet = Math.max(0, lineGross - (item.itemDiscount || 0));
+            const itemDisc = Math.min(lineGross, Math.max(0, item.itemDiscount || 0));
+            const lineNet = Math.max(0, lineGross - itemDisc);
             const hasBounds = Boolean(item.mrp && item.minSellingPrice !== undefined);
+            const effectiveUnitNet = lineNet / item.quantity;
             const belowMin =
-              hasBounds && item.unitPrice < (item.minSellingPrice ?? 0) - 0.01;
+              hasBounds && effectiveUnitNet < (item.minSellingPrice ?? 0) - 0.01;
             const aboveMrp = hasBounds && item.unitPrice > (item.mrp ?? 0) + 0.01;
+            const maxAllowedDisc = hasBounds
+              ? Math.max(0, Math.round((lineGross - item.quantity * (item.minSellingPrice ?? 0)) * 100) / 100)
+              : lineGross;
 
             return (
               <div
@@ -129,9 +131,9 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-slate-500 font-semibold">₹</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1" title="Unit Selling Price (₹)">
+                      <span className="text-[10px] text-slate-500 font-bold">₹</span>
                       <input
                         type="number"
                         min={hasBounds ? item.minSellingPrice : 0}
@@ -160,7 +162,37 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                         }`}
                       />
                     </div>
-                    <span className="font-extrabold text-sm text-indigo-700 min-w-[64px] text-right">
+                    <div className="flex items-center gap-1" title="Item Discount (₹)">
+                      <span className="text-[10px] text-rose-600 font-bold">Disc</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max={maxAllowedDisc}
+                        step="0.01"
+                        value={item.itemDiscount || ''}
+                        placeholder="0"
+                        onChange={(e) =>
+                          updateItemPriceAndDiscount(item.cartKey, {
+                            itemDiscount: Math.min(
+                              lineGross,
+                              Math.max(0, Number(e.target.value) || 0)
+                            ),
+                          })
+                        }
+                        onBlur={() => {
+                          if (hasBounds && (item.itemDiscount || 0) > maxAllowedDisc) {
+                            updateItemPriceAndDiscount(item.cartKey, {
+                              itemDiscount: maxAllowedDisc,
+                            });
+                          }
+                        }}
+                        aria-label="Item discount"
+                        className={`w-14 px-2 py-1 rounded-lg border bg-white text-xs font-bold text-right ${
+                          belowMin ? 'border-rose-400 text-rose-700' : 'border-slate-300 text-rose-700'
+                        }`}
+                      />
+                    </div>
+                    <span className="font-extrabold text-sm text-indigo-700 min-w-[58px] text-right">
                       {formatINR(lineNet)}
                     </span>
                   </div>
@@ -177,6 +209,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                         onClick={() =>
                           updateItemPriceAndDiscount(item.cartKey, {
                             unitPrice: item.minSellingPrice,
+                            itemDiscount: 0,
                           })
                         }
                         className="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold"
@@ -188,6 +221,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                         onClick={() =>
                           updateItemPriceAndDiscount(item.cartKey, {
                             unitPrice: item.mrp,
+                            itemDiscount: 0,
                           })
                         }
                         className="px-1.5 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold"
@@ -216,17 +250,12 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
             <span className="font-bold text-slate-800">{formatINR(subtotal)}</span>
           </div>
 
-          <div className="flex items-center justify-between text-slate-600">
-            <span>Bill Discount (₹)</span>
-            <input
-              type="number"
-              min="0"
-              value={billDiscount || ''}
-              placeholder="0"
-              onChange={(e) => setBillDiscount(Math.max(0, Number(e.target.value) || 0))}
-              className="w-24 px-2.5 py-1 rounded-xl border border-slate-300 bg-white text-right text-sm font-bold"
-            />
-          </div>
+          {totalItemDiscount > 0 && (
+            <div className="flex justify-between text-rose-600 text-xs font-semibold">
+              <span>Total Item Discounts</span>
+              <span>-{formatINR(totalItemDiscount)}</span>
+            </div>
+          )}
 
           <div className="flex justify-between items-center text-lg font-extrabold text-slate-900 pt-2 border-t border-slate-200">
             <span>Grand Total</span>
