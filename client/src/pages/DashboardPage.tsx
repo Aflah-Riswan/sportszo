@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
+  BadgeIndianRupee,
   Building2,
   Calendar,
   CreditCard,
   IndianRupee,
   PackageX,
+  Receipt,
   TrendingUp,
   Users,
   Wallet,
@@ -135,8 +137,8 @@ export const DashboardPage: React.FC = () => {
   if (loading && !metrics) {
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-sm:grid-cols-2">
+          {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-32 rounded-3xl bg-slate-200 animate-pulse" />
           ))}
         </div>
@@ -147,12 +149,16 @@ export const DashboardPage: React.FC = () => {
 
   if (!metrics) return null;
 
-  const netBalance = metrics.periodSummary.grandTotal - metrics.totalExpense.totalAmount;
-  const totalProfit = metrics.periodSummary.totalProfit ?? 0;
+  const totalExpensePaid = metrics.totalExpense.totalAmount ?? 0;
+  const stockPurchasePaid = metrics.totalExpense.stockPurchaseAmount ?? 0;
+  const otherExpenditures = metrics.totalExpense.shopExpenseAmount ?? 0;
+  const netBalance = metrics.periodSummary.grandTotal - totalExpensePaid;
+  const totalSaleProfit = metrics.periodSummary.totalProfit ?? 0;
   const totalCost = metrics.periodSummary.totalCost ?? 0;
+  const totalProfit = totalSaleProfit - otherExpenditures;
   const profitMarginPct =
     metrics.periodSummary.grandTotal > 0
-      ? Math.round((totalProfit / metrics.periodSummary.grandTotal) * 100)
+      ? Math.round((totalSaleProfit / metrics.periodSummary.grandTotal) * 100)
       : 0;
 
   return (
@@ -226,8 +232,9 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4-Card Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 max-sm:grid-cols-2 max-sm:gap-2.5">
+      {/* 6-Card Summary Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-2.5">
+        {/* 1. Total Sales */}
         <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-sky-200/80 shadow-xs min-w-0">
           <div className="flex items-center justify-between gap-1 text-sky-800">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
@@ -258,10 +265,11 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
+        {/* 2. Total Sale Profit */}
         <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs min-w-0">
           <div className="flex items-center justify-between gap-1 text-emerald-800">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Total Profit
+              Total Sale Profit
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
@@ -269,47 +277,22 @@ export const DashboardPage: React.FC = () => {
           </div>
           <p
             className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
-              totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+              totalSaleProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
             }`}
           >
-            {formatINR(totalProfit)}
+            {formatINR(totalSaleProfit)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
+            Item Cost <span className="font-semibold text-slate-800">{formatINR(totalCost)}</span> •{' '}
             <span className="font-semibold text-emerald-700">{profitMarginPct}% margin</span>
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0">
-          <div className="flex items-center justify-between gap-1 text-rose-800">
-            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Expenditure Paid
-            </span>
-            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-              <ArrowDownRight className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
-            </span>
-          </div>
-          <p className="text-3xl max-sm:text-lg font-extrabold text-rose-900 mt-2 max-sm:mt-1 truncate">
-            {formatINR(metrics.totalExpense.totalAmount)}
-          </p>
-          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Stock {formatINR(metrics.totalExpense.stockPurchaseAmount ?? metrics.totalExpense.totalAmount)} • Shop{' '}
-            {formatINR(metrics.totalExpense.shopExpenseAmount ?? 0)}
-          </p>
-          <p className="text-[11px] max-sm:text-[10px] text-slate-500 leading-snug">
-            Cash {formatINR(metrics.totalExpense.cashAmount)} • QR {formatINR(metrics.totalExpense.upiAmount)}
-          </p>
-          {(metrics.totalExpense.totalRemaining ?? 0) > 0 && (
-            <p className="text-[11px] max-sm:text-[10px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
-              Due: {formatINR(metrics.totalExpense.totalRemaining ?? 0)}
-            </p>
-          )}
-        </div>
-
-        <div className="bg-gradient-to-br from-teal-50 via-white to-emerald-50/60 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs min-w-0">
+        {/* 3. Total Net Balance */}
+        <div className="bg-gradient-to-br from-teal-50 via-white to-cyan-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs min-w-0">
           <div className="flex items-center justify-between gap-1 text-teal-800">
             <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
-              Net Cash Balance
+              Total Net Balance
             </span>
             <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
@@ -323,7 +306,77 @@ export const DashboardPage: React.FC = () => {
             {formatINR(netBalance)}
           </p>
           <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
-            Sales minus Stock Paid
+            Total Sales minus Total Expense
+          </p>
+        </div>
+
+        {/* 4. Total Other Expenditures */}
+        <Link
+          to="/shop-expenses"
+          className="bg-gradient-to-br from-fuchsia-50 via-white to-purple-50/70 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-fuchsia-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0 block"
+        >
+          <div className="flex items-center justify-between gap-1 text-fuchsia-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Other Expenditures
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-fuchsia-100 text-fuchsia-700 flex items-center justify-center shrink-0">
+              <Receipt className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p className="text-3xl max-sm:text-lg font-extrabold text-fuchsia-950 mt-2 max-sm:mt-1 truncate">
+            {formatINR(otherExpenditures)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Electricity, Rent, Salary &amp; Other
+          </p>
+        </Link>
+
+        {/* 5. Total Expense */}
+        <div className="bg-gradient-to-br from-rose-50 via-white to-amber-50/40 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-rose-200/80 shadow-xs hover:shadow-md transition-shadow min-w-0">
+          <div className="flex items-center justify-between gap-1 text-rose-800">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Total Expense
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <ArrowDownRight className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p className="text-3xl max-sm:text-lg font-extrabold text-rose-900 mt-2 max-sm:mt-1 truncate">
+            {formatINR(totalExpensePaid)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Stock {formatINR(stockPurchasePaid)} • Other {formatINR(otherExpenditures)}
+          </p>
+          <p className="text-[11px] max-sm:text-[10px] text-slate-500 leading-snug">
+            Cash {formatINR(metrics.totalExpense.cashAmount)} • QR{' '}
+            {formatINR(metrics.totalExpense.upiAmount)}
+          </p>
+          {(metrics.totalExpense.totalRemaining ?? 0) > 0 && (
+            <p className="text-[11px] max-sm:text-[10px] font-extrabold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-lg inline-block mt-1.5">
+              Due: {formatINR(metrics.totalExpense.totalRemaining ?? 0)}
+            </p>
+          )}
+        </div>
+
+        {/* 6. Total Profit (Net Profit) */}
+        <div className="bg-gradient-to-br from-indigo-50 via-white to-emerald-50/60 p-5 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-indigo-200/80 shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-indigo-900">
+            <span className="text-xs max-sm:text-[10px] font-bold uppercase tracking-wide leading-tight">
+              Total Profit
+            </span>
+            <span className="w-8 h-8 max-sm:w-7 max-sm:h-7 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <BadgeIndianRupee className="w-4 h-4 max-sm:w-3.5 max-sm:h-3.5" />
+            </span>
+          </div>
+          <p
+            className={`text-3xl max-sm:text-lg font-extrabold mt-2 max-sm:mt-1 truncate ${
+              totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(totalProfit)}
+          </p>
+          <p className="text-xs max-sm:text-[10px] text-slate-600 mt-1.5 max-sm:mt-1 leading-snug">
+            Sale Profit minus Other Expenditures
           </p>
         </div>
       </div>
