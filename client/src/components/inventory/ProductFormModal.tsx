@@ -54,6 +54,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [brand, setBrand] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [description, setDescription] = useState('');
+  const [hasSizesOrFit, setHasSizesOrFit] = useState(true);
   const [variants, setVariants] = useState<VariantDraft[]>([{ ...EMPTY_VARIANT }]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setBrand('');
       setSupplierName('');
       setDescription('');
+      setHasSizesOrFit(true);
       setVariants([{ ...EMPTY_VARIANT }]);
     }
   }, [isOpen, editingProduct, categories]);
@@ -134,6 +136,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           isCustomService: false,
         });
       } else {
+        const activeVariants = hasSizesOrFit ? variants : variants.slice(0, 1);
         await inventoryApi.createProduct({
           name: name.trim(),
           categoryId,
@@ -141,13 +144,13 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           supplierName: isAdmin ? supplierName.trim() || undefined : undefined,
           description: description.trim() || undefined,
           isCustomService: false,
-          hasVariants: true,
-          variants: variants.map((v) => ({
+          hasVariants: hasSizesOrFit,
+          variants: activeVariants.map((v) => ({
             barcode: v.barcode.trim() || undefined,
             attributes: {
-              ...(v.size.trim() ? { size: v.size.trim() } : {}),
+              ...(hasSizesOrFit && v.size.trim() ? { size: v.size.trim() } : {}),
               ...(v.color.trim() ? { color: v.color.trim() } : {}),
-              ...(v.fit.trim() ? { fit: v.fit.trim() } : {}),
+              ...(hasSizesOrFit && v.fit.trim() ? { fit: v.fit.trim() } : {}),
             },
             costPrice: isAdmin ? Math.max(0, Number(v.costPrice) || 0) : 0,
             mrp: v.mrp.trim() && Number(v.mrp) > 0 ? Number(v.mrp) : undefined,
@@ -284,35 +287,68 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
           {!editingProduct && (
             <div className="space-y-3 pt-3 border-t border-slate-200">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-sm font-extrabold text-slate-900">
-                    Product Variants (Fit Type, Size, Color, Price &amp; Stock)
+                    {hasSizesOrFit
+                      ? 'Product Variants (Fit Type, Size, Color, Price & Stock)'
+                      : 'Simple Item Pricing & Stock (No Size / Fit)'}
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Add one row per size/color/fit combination
+                    {hasSizesOrFit
+                      ? 'Add one row per size/color/fit combination'
+                      : 'For products like Bags, Footballs, Bats, Bottles without size or fit'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={addVariantRow}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Another Variant</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setHasSizesOrFit(true)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        hasSizesOrFit
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      With Size / Fit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHasSizesOrFit(false)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        !hasSizesOrFit
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      No Size / Fit (Bag, Ball)
+                    </button>
+                  </div>
+
+                  {hasSizesOrFit && (
+                    <button
+                      type="button"
+                      onClick={addVariantRow}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Another Variant</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {variants.map((v, idx) => (
+              {(hasSizesOrFit ? variants : variants.slice(0, 1)).map((v, idx) => (
                 <div
                   key={idx}
                   className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
-                      Variant #{idx + 1}
+                      {hasSizesOrFit ? `Variant #${idx + 1}` : 'Standard Item'}
                     </span>
-                    {variants.length > 1 && (
+                    {hasSizesOrFit && variants.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeVariantRow(idx)}
@@ -325,36 +361,40 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Fit Type
-                      </label>
-                      <select
-                        value={v.fit}
-                        onChange={(e) => updateVariantField(idx, 'fit', e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                      >
-                        <option value="">None / Standard</option>
-                        {FIT_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {hasSizesOrFit && (
+                      <>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Fit Type
+                          </label>
+                          <select
+                            value={v.fit}
+                            onChange={(e) => updateVariantField(idx, 'fit', e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                          >
+                            <option value="">None (No Fit)</option>
+                            {FIT_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Size
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. M, L, UK 8"
-                        value={v.size}
-                        onChange={(e) => updateVariantField(idx, 'size', e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                      />
-                    </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            Size
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. M, L, UK 8"
+                            value={v.size}
+                            onChange={(e) => updateVariantField(idx, 'size', e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">

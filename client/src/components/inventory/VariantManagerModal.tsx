@@ -283,7 +283,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                     onChange={(e) => setFit(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                   >
-                    <option value="">None / Standard</option>
+                    <option value="">None (No Fit / Bag / Ball)</option>
                     {FIT_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
@@ -591,7 +591,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                           onChange={(e) => setEditFit(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                         >
-                          <option value="">None / Standard</option>
+                          <option value="">None (No Fit / Bag / Ball)</option>
                           {FIT_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>
                               {opt}

@@ -35,6 +35,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
   const [supplierName, setSupplierName] = useState('');
+  const [noSizeOrFit, setNoSizeOrFit] = useState(false);
   const [fit, setFit] = useState('Senior');
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
@@ -52,6 +53,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
       setProductName('');
       setBrand('');
       setSupplierName('');
+      setNoSizeOrFit(false);
       setFit('Senior');
       setSize('');
       setColor('');
@@ -99,8 +101,8 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
               supplierName: isAdmin ? supplierName.trim() || undefined : undefined,
             }),
         attributes: {
-          ...(fit.trim() ? { fit: fit.trim() } : {}),
-          ...(size.trim() ? { size: size.trim() } : {}),
+          ...(!noSizeOrFit && fit.trim() ? { fit: fit.trim() } : {}),
+          ...(!noSizeOrFit && size.trim() ? { size: size.trim() } : {}),
           ...(color.trim() ? { color: color.trim() } : {}),
         },
         costPrice: isAdmin ? Math.max(0, Number(costPrice) || 0) : 0,
@@ -250,33 +252,47 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Fit Type</label>
-              <select
-                value={fit}
-                onChange={(e) => setFit(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-              >
-                <option value="">Standard</option>
-                {FIT_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={noSizeOrFit}
+              onChange={(e) => setNoSizeOrFit(e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>No Size / Fit Type (for items like Bag, Ball, Guard)</span>
+          </label>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Size</label>
-              <input
-                type="text"
-                value={size}
-                onChange={(e) => setSize(e.target.value)}
-                placeholder="e.g. L, UK 8"
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-              />
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {!noSizeOrFit && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Fit Type</label>
+                  <select
+                    value={fit}
+                    onChange={(e) => setFit(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  >
+                    <option value="">None (Standard)</option>
+                    {FIT_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Size</label>
+                  <input
+                    type="text"
+                    value={size}
+                    onChange={(e) => setSize(e.target.value)}
+                    placeholder="e.g. L, UK 8"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-bold text-slate-700 mb-1">Color</label>
