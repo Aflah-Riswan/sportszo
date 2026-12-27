@@ -40,6 +40,12 @@ export const billApi = {
 
   getBill: (id: string) => apiRequest<Bill>(`/bills/${id}`),
 
+  updateBill: (id: string, dto: CreateBillDto) =>
+    apiRequest<Bill>(`/bills/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    }),
+
   settleCareOf: (
     id: string,
     settledMethod: 'CASH' | 'UPI' | 'SPLIT',

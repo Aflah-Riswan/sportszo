@@ -4,7 +4,7 @@ import { PasswordInput } from '../components/common/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { settingsApi } from '../services/analytics.service';
 import { authApi } from '../services/auth.service';
-import { Owner, PrintFormat } from '../types';
+import { Owner, PrintFormat, UserRole } from '../types';
 
 export const SettingsPage: React.FC = () => {
   const { owner: currentOwner, settings, refreshSettings } = useAuth();
@@ -31,6 +31,7 @@ export const SettingsPage: React.FC = () => {
   const [ownerName, setOwnerName] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerRole, setOwnerRole] = useState<UserRole>('ADMIN');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [savingOwner, setSavingOwner] = useState(false);
@@ -99,6 +100,7 @@ export const SettingsPage: React.FC = () => {
     setOwnerName('');
     setOwnerEmail('');
     setOwnerPhone('');
+    setOwnerRole('STAFF');
     setOwnerPassword('');
     setOwnerError(null);
     setOwnerModalOpen(true);
@@ -109,6 +111,7 @@ export const SettingsPage: React.FC = () => {
     setOwnerName(o.name);
     setOwnerEmail(o.email);
     setOwnerPhone(o.phone || '');
+    setOwnerRole(o.role === 'STAFF' ? 'STAFF' : 'ADMIN');
     setOwnerPassword('');
     setOwnerError(null);
     setOwnerModalOpen(true);
@@ -124,6 +127,7 @@ export const SettingsPage: React.FC = () => {
           name: ownerName.trim(),
           email: ownerEmail.trim(),
           phone: ownerPhone.trim() || undefined,
+          role: ownerRole,
           ...(ownerPassword.trim() ? { newPassword: ownerPassword.trim() } : {}),
         });
       } else {
@@ -131,6 +135,7 @@ export const SettingsPage: React.FC = () => {
           name: ownerName.trim(),
           email: ownerEmail.trim(),
           phone: ownerPhone.trim() || undefined,
+          role: ownerRole,
           password: ownerPassword,
         });
       }
@@ -291,7 +296,7 @@ export const SettingsPage: React.FC = () => {
           <div className="flex items-center justify-between border-b border-slate-200 pb-3">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-600" />
-              <h3 className="font-bold text-slate-900">Shop Owners ({owners.length})</h3>
+              <h3 className="font-bold text-slate-900">Team &amp; Roles ({owners.length})</h3>
             </div>
             <button
               type="button"
@@ -299,7 +304,7 @@ export const SettingsPage: React.FC = () => {
               className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Owner</span>
+              <span>Add User</span>
             </button>
           </div>
 
@@ -312,8 +317,17 @@ export const SettingsPage: React.FC = () => {
                   className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex justify-between items-center max-sm:flex-col max-sm:items-stretch gap-2 text-sm"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <p className="font-bold text-slate-900 truncate">{o.name}</p>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          o.role === 'STAFF'
+                            ? 'bg-sky-100 text-sky-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {o.role === 'STAFF' ? 'Staff' : 'Admin'}
+                      </span>
                       {isSelf && (
                         <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
                           You
@@ -407,7 +421,7 @@ export const SettingsPage: React.FC = () => {
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
               <h3 className="font-bold text-slate-900">
-                {editingOwner ? 'Edit Owner Account' : 'Add New Shop Owner'}
+                {editingOwner ? 'Edit User Account' : 'Add Team Account'}
               </h3>
               <button
                 onClick={() => setOwnerModalOpen(false)}
@@ -467,6 +481,38 @@ export const SettingsPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Role &amp; Access Level *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOwnerRole('ADMIN')}
+                    className={`p-2.5 rounded-xl border-2 text-left transition-all ${
+                      ownerRole === 'ADMIN'
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
+                        : 'border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">Admin / Owner</p>
+                    <p className="text-[10.5px] opacity-75">Full access + Edit bills</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOwnerRole('STAFF')}
+                    className={`p-2.5 rounded-xl border-2 text-left transition-all ${
+                      ownerRole === 'STAFF'
+                        ? 'border-sky-600 bg-sky-50 text-sky-900'
+                        : 'border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">Staff / Cashier</p>
+                    <p className="text-[10.5px] opacity-75">POS billing &amp; stock check only</p>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   {editingOwner
                     ? 'Reset Temporary Password (leave blank to keep current)'
                     : 'Temporary Password (min 6 chars) *'}
@@ -494,7 +540,7 @@ export const SettingsPage: React.FC = () => {
                   disabled={savingOwner}
                   className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold"
                 >
-                  {savingOwner ? 'Saving...' : editingOwner ? 'Save Changes' : 'Create Owner'}
+                  {savingOwner ? 'Saving...' : editingOwner ? 'Save Changes' : 'Create Account'}
                 </button>
               </div>
             </form>

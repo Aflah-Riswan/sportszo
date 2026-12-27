@@ -6,7 +6,7 @@ import {
   quickRegisterBarcodeSchema,
   updateProductSchema,
 } from '../dtos/product.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
 export function createProductRoutes(controller: ProductController): Router {
@@ -14,10 +14,11 @@ export function createProductRoutes(controller: ProductController): Router {
 
   router.use(authenticateOwner);
   router.get('/', controller.list);
-  router.get('/suppliers', controller.listSuppliers);
-  router.post('/', validateRequest(createProductSchema), controller.create);
+  router.get('/suppliers', requireAdmin, controller.listSuppliers);
+  router.post('/', requireAdmin, validateRequest(createProductSchema), controller.create);
   router.post(
     '/quick-register-barcode',
+    requireAdmin,
     validateRequest(quickRegisterBarcodeSchema),
     controller.quickRegisterBarcode
   );
@@ -25,11 +26,12 @@ export function createProductRoutes(controller: ProductController): Router {
   router.get('/:id', validateRequest(objectIdParamSchema, 'params'), controller.getById);
   router.patch(
     '/:id',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(updateProductSchema),
     controller.update
   );
-  router.delete('/:id', validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
+  router.delete('/:id', requireAdmin, validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
 
   return router;
 }

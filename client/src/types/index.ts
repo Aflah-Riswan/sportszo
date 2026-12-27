@@ -2,12 +2,15 @@ export type PaymentMethod = 'CASH' | 'UPI' | 'SPLIT' | 'CARE_OF';
 export type BillStatus = 'COMPLETED' | 'VOIDED';
 export type PrintFormat = 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
 
+export type UserRole = 'ADMIN' | 'STAFF';
+
 export interface Owner {
   id: string;
   _id?: string;
   name: string;
   email: string;
   phone?: string;
+  role?: UserRole;
   isActive: boolean;
 }
 
@@ -35,7 +38,7 @@ export interface ProductVariant {
   barcode?: string;
   variantLabel: string;
   attributes: VariantAttributes;
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   stockQty: number;
   damagedQty?: number;

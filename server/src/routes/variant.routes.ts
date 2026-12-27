@@ -7,7 +7,7 @@ import {
   markDamagedSchema,
   updateVariantSchema,
 } from '../dtos/variant.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
 export function createVariantRoutes(controller: VariantController): Router {
@@ -17,28 +17,32 @@ export function createVariantRoutes(controller: VariantController): Router {
   router.get('/barcode/:barcode', controller.lookupBarcode);
   router.get('/search', controller.search);
   router.get('/low-stock', controller.lowStock);
-  router.post('/', validateRequest(createVariantSchema), controller.create);
+  router.post('/', requireAdmin, validateRequest(createVariantSchema), controller.create);
   router.patch(
     '/:id',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(updateVariantSchema),
     controller.update
   );
-  router.delete('/:id', validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
+  router.delete('/:id', requireAdmin, validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
   router.post(
     '/:id/adjust-stock',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(adjustStockSchema),
     controller.adjustStock
   );
   router.post(
     '/:id/damaged',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(markDamagedSchema),
     controller.markDamaged
   );
   router.get(
     '/:id/stock-history',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     controller.stockHistory
   );

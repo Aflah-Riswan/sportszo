@@ -52,6 +52,19 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAdmin } = useAuth();
+  if (!isAdmin) {
+    return <Navigate to="/pos" replace />;
+  }
+  return <>{children}</>;
+};
+
+const RoleHomeRedirect: React.FC = () => {
+  const { isAdmin } = useAuth();
+  return <Navigate to={isAdmin ? '/dashboard' : '/pos'} replace />;
+};
+
 export const App: React.FC = () => {
   return (
     <ErrorBoundary>
@@ -69,17 +82,59 @@ export const App: React.FC = () => {
                     </ProtectedRoute>
                   }
                 >
-                  <Route index element={<Navigate to="/dashboard" replace />} />
+                  <Route index element={<RoleHomeRedirect />} />
                   <Route path="pos" element={<PosBillingPage />} />
-                  <Route path="sales" element={<TransactionsPage />} />
-                  <Route path="transactions" element={<Navigate to="/sales" replace />} />
-                  <Route path="expenses" element={<ExpensesPage />} />
-                  <Route path="shop-expenses" element={<ShopExpensesPage />} />
+                  <Route
+                    path="sales"
+                    element={
+                      <AdminRoute>
+                        <TransactionsPage />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="transactions"
+                    element={
+                      <AdminRoute>
+                        <Navigate to="/sales" replace />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="expenses"
+                    element={
+                      <AdminRoute>
+                        <ExpensesPage />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="shop-expenses"
+                    element={
+                      <AdminRoute>
+                        <ShopExpensesPage />
+                      </AdminRoute>
+                    }
+                  />
                   <Route path="inventory" element={<InventoryPage />} />
-                  <Route path="dashboard" element={<DashboardPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
+                  <Route
+                    path="dashboard"
+                    element={
+                      <AdminRoute>
+                        <DashboardPage />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="settings"
+                    element={
+                      <AdminRoute>
+                        <SettingsPage />
+                      </AdminRoute>
+                    }
+                  />
                 </Route>
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                <Route path="*" element={<RoleHomeRedirect />} />
               </Routes>
             </Suspense>
           </BrowserRouter>

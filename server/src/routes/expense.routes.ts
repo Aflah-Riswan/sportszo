@@ -7,13 +7,13 @@ import {
   returnPurchaseItemSchema,
   softDeleteExpenseSchema,
 } from '../dtos/expense.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
 export function createExpenseRoutes(controller: ExpenseController): Router {
   const router = Router();
 
-  router.use(authenticateOwner);
+  router.use(authenticateOwner, requireAdmin);
   router.get('/', controller.list);
   router.post('/', validateRequest(createExpenseSchema), controller.create);
   router.post(

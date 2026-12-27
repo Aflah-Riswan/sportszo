@@ -1138,7 +1138,7 @@ export const SellerPurchaseModal: React.FC<SellerPurchaseModalProps> = ({
                                 <p className="text-xs font-bold text-slate-900">{v.variantLabel}</p>
                                 <p className="text-[11px] text-slate-500">
                                   Stock: <strong>{v.stockQty}</strong> • Cost:{' '}
-                                  <strong>{formatINR(v.costPrice)}</strong> • Sell:{' '}
+                                  <strong>{formatINR(v.costPrice ?? 0)}</strong> • Sell:{' '}
                                   <strong>{formatINR(v.sellingPrice)}</strong>
                                 </p>
                               </div>

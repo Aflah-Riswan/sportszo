@@ -2,6 +2,7 @@ import {
   CreateBillDto,
   RecordCustomerReturnDto,
   SettleCareOfDto,
+  UpdateBillDto,
   VoidBillDto,
 } from '../dtos/bill.dto';
 import {
@@ -480,5 +481,230 @@ export class BillService implements IBillService {
 
     if (!updated) throw new NotFoundError('Bill not found');
     return updated;
+  }
+
+  async updateBill(
+    id: string,
+    dto: UpdateBillDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IBill> {
+    const existing = await this.billRepo.findById(id);
+    if (!existing) throw new NotFoundError('Bill not found');
+    if (existing.status === 'VOIDED') {
+      throw new BadRequestError('Cannot edit a voided bill');
+    }
+
+    // Track net inventory quantities previously taken by this bill per variantId
+    const goodReturnedByIdx = new Map<number, number>();
+    for (const ret of existing.customerReturns ?? []) {
+      if (ret.condition === 'GOOD' && ret.resolution === 'REFUND') {
+        goodReturnedByIdx.set(
+          ret.itemIndex,
+          (goodReturnedByIdx.get(ret.itemIndex) ?? 0) + ret.quantity
+        );
+      }
+    }
+
+    const oldQtyByVariant = new Map<string, number>();
+    const oldCostByVariant = new Map<string, number>();
+    existing.items.forEach((it, idx) => {
+      if (it.variantId && !it.isCustomItem) {
+        const netOld = Math.max(0, it.quantity - (goodReturnedByIdx.get(idx) ?? 0));
+        oldQtyByVariant.set(it.variantId, (oldQtyByVariant.get(it.variantId) ?? 0) + netOld);
+        if (it.costPrice !== undefined && !oldCostByVariant.has(it.variantId)) {
+          oldCostByVariant.set(it.variantId, it.costPrice);
+        }
+      }
+    });
+
+    const newQtyByVariant = new Map<string, number>();
+    for (const it of dto.items) {
+      if (it.variantId && !it.isCustomItem) {
+        newQtyByVariant.set(it.variantId, (newQtyByVariant.get(it.variantId) ?? 0) + it.quantity);
+      }
+    }
+
+    const allVariantIds = new Set<string>([
+      ...oldQtyByVariant.keys(),
+      ...newQtyByVariant.keys(),
+    ]);
+
+    // Pre-verify variants and available stock for any net increase in sold qty
+    const variantMeta = new Map<string, { productId: string; stockQty: number; costPrice: number }>();
+    for (const vId of allVariantIds) {
+      const v = await this.variantRepo.findById(vId);
+      if (!v) {
+        throw new NotFoundError('One of the selected product variants no longer exists');
+      }
+      variantMeta.set(vId, {
+        productId: v.productId,
+        stockQty: v.stockQty,
+        costPrice: v.costPrice ?? 0,
+      });
+
+      const oldQty = oldQtyByVariant.get(vId) ?? 0;
+      const newQty = newQtyByVariant.get(vId) ?? 0;
+      const additionalNeeded = newQty - oldQty;
+      if (additionalNeeded > 0 && v.stockQty < additionalNeeded) {
+        throw new BadRequestError(
+          `Insufficient stock to increase quantity. Available additional units: ${v.stockQty}`
+        );
+      }
+    }
+
+    const appliedDeltas: Array<{
+      variantId: string;
+      productId: string;
+      delta: number;
+      prevStock: number;
+      newStock: number;
+    }> = [];
+
+    try {
+      for (const vId of allVariantIds) {
+        const oldQty = oldQtyByVariant.get(vId) ?? 0;
+        const newQty = newQtyByVariant.get(vId) ?? 0;
+        const stockDelta = oldQty - newQty; // positive = return to stock, negative = deduct from stock
+        if (stockDelta === 0) continue;
+
+        const meta = variantMeta.get(vId)!;
+        const updatedVar = await this.variantRepo.adjustStockAtomic(vId, stockDelta);
+        if (!updatedVar) {
+          throw new BadRequestError('Insufficient stock while updating bill items');
+        }
+        appliedDeltas.push({
+          variantId: vId,
+          productId: meta.productId,
+          delta: stockDelta,
+          prevStock: meta.stockQty,
+          newStock: updatedVar.stockQty,
+        });
+      }
+
+      const computedItems: IBillItem[] = dto.items.map((item) => {
+        const gross = item.quantity * item.unitPrice;
+        const discount = Math.min(gross, item.itemDiscount ?? 0);
+        const lineTotal = roundMoney(Math.max(0, gross - discount));
+
+        let unitCost = Math.max(0, item.costPrice ?? 0);
+        if (item.variantId && !item.isCustomItem) {
+          unitCost =
+            oldCostByVariant.get(item.variantId) ??
+            variantMeta.get(item.variantId)?.costPrice ??
+            unitCost;
+        }
+
+        const lineCost = roundMoney(unitCost * item.quantity);
+        const lineProfit = roundMoney(lineTotal - lineCost);
+
+        return {
+          productId: item.productId,
+          variantId: item.variantId,
+          productName: item.productName,
+          variantLabel: item.variantLabel || 'Standard',
+          sku: item.sku,
+          barcode: item.barcode,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          costPrice: unitCost,
+          itemDiscount: discount,
+          lineTotal,
+          lineCost,
+          lineProfit,
+          isCustomItem: item.isCustomItem,
+          customNote: item.customNote,
+        };
+      });
+
+      const subtotal = roundMoney(computedItems.reduce((acc, it) => acc + it.lineTotal, 0));
+      const billDiscount = Math.min(subtotal, dto.billDiscount ?? 0);
+      const grandTotal = roundMoney(Math.max(0, subtotal - billDiscount));
+      const totalCost = roundMoney(
+        computedItems.reduce((acc, it) => acc + (it.lineCost ?? 0), 0)
+      );
+      const totalProfit = roundMoney(grandTotal - totalCost);
+
+      const settings =
+        (dto.paymentMethod === 'UPI' || dto.paymentMethod === 'SPLIT') &&
+        !dto.paymentBreakdown.upiId &&
+        this.settingsRepo
+          ? await this.settingsRepo.getSettings()
+          : null;
+
+      const paymentBreakdown = this.normalizePaymentBreakdown(
+        dto.paymentMethod,
+        grandTotal,
+        dto.paymentBreakdown,
+        settings?.upiId
+      );
+
+      const paidMethod: 'CASH' | 'UPI' | 'SPLIT' | undefined =
+        dto.paymentMethod === 'CARE_OF' ? undefined : dto.paymentMethod;
+      const settledPatch: Partial<IBill> =
+        dto.paymentMethod === 'CARE_OF'
+          ? {
+              careOfOwnerName: dto.careOfOwnerName?.trim(),
+              isCareOfSettled: false,
+              settledMethod: undefined,
+              settledAt: undefined,
+              settledByName: undefined,
+            }
+          : existing.paymentMethod === 'CARE_OF'
+            ? {
+                careOfOwnerName: existing.careOfOwnerName,
+                isCareOfSettled: true,
+                settledMethod: paidMethod,
+                settledAt: new Date(),
+                settledByName: ownerName,
+              }
+            : {
+                careOfOwnerName: existing.careOfOwnerName,
+                isCareOfSettled: existing.isCareOfSettled,
+                settledMethod: existing.isCareOfSettled ? paidMethod : existing.settledMethod,
+                settledAt: existing.settledAt,
+                settledByName: existing.settledByName,
+              };
+
+      const updated = await this.billRepo.updateById(id, {
+        items: computedItems,
+        subtotal,
+        billDiscount,
+        grandTotal,
+        totalCost,
+        totalProfit,
+        refundTotal: 0,
+        paymentMethod: dto.paymentMethod,
+        paymentBreakdown,
+        ...settledPatch,
+        customerName: dto.customerName,
+        customerPhone: dto.customerPhone,
+        notes: dto.notes,
+      });
+
+      if (!updated) throw new NotFoundError('Bill not found');
+
+      for (const ch of appliedDeltas) {
+        await this.stockMovementRepo.create({
+          variantId: ch.variantId,
+          productId: ch.productId,
+          type: 'ADJUSTMENT',
+          quantityChange: ch.delta,
+          previousStock: ch.prevStock,
+          newStock: ch.newStock,
+          reason: `Edited Bill ${existing.billNumber} by ${ownerName}`,
+          referenceBillId: existing._id,
+          performedBy: ownerId,
+          performedByName: ownerName,
+        });
+      }
+
+      return updated;
+    } catch (error) {
+      for (const ch of appliedDeltas) {
+        await this.variantRepo.adjustStockAtomic(ch.variantId, -ch.delta);
+      }
+      throw error;
+    }
   }
 }

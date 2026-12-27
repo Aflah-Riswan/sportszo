@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { CategoryController } from '../controllers/category.controller';
 import { createCategorySchema, updateCategorySchema } from '../dtos/category.dto';
 import { objectIdParamSchema } from '../dtos/common.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
 export function createCategoryRoutes(controller: CategoryController): Router {
@@ -10,9 +10,10 @@ export function createCategoryRoutes(controller: CategoryController): Router {
 
   router.use(authenticateOwner);
   router.get('/', controller.list);
-  router.post('/', validateRequest(createCategorySchema), controller.create);
+  router.post('/', requireAdmin, validateRequest(createCategorySchema), controller.create);
   router.patch(
     '/:id',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(updateCategorySchema),
     controller.update

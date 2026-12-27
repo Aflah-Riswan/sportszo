@@ -84,7 +84,10 @@ export const recordCustomerReturnSchema = z.object({
   reason: z.string().trim().min(2, 'Reason is required').max(240),
 });
 
+export const updateBillSchema = createBillSchema;
+
 export type CreateBillDto = z.infer<typeof createBillSchema>;
+export type UpdateBillDto = CreateBillDto;
 export type SettleCareOfDto = z.infer<typeof settleCareOfSchema>;
 export type VoidBillDto = z.infer<typeof voidBillSchema>;
 export type RecordCustomerReturnDto = z.infer<typeof recordCustomerReturnSchema>;

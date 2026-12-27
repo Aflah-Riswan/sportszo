@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Barcode,
   Camera,
+  Edit3,
   FileText,
   Plus,
   PlusCircle,
@@ -15,11 +16,13 @@ import { BillDetailsModal } from '../components/pos/BillDetailsModal';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CheckoutModal } from '../components/pos/CheckoutModal';
 import { CustomItemModal } from '../components/pos/CustomItemModal';
+import { EditBillModal } from '../components/pos/EditBillModal';
 import { SettleCareOfModal } from '../components/pos/SettleCareOfModal';
 import { VariantPickerModal } from '../components/pos/VariantPickerModal';
 import { PrintBillModal } from '../components/print/PrintBillModal';
 import { CameraScannerModal } from '../components/scanner/CameraScannerModal';
 import { QuickRegisterBarcodeModal } from '../components/scanner/QuickRegisterBarcodeModal';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useBarcodeKeyboard } from '../hooks/useBarcodeKeyboard';
 import { useDebounce } from '../hooks/useDebounce';
@@ -29,6 +32,7 @@ import { Bill, Category, Product } from '../types';
 import { formatDateTime, formatINR } from '../utils/format';
 
 export const PosBillingPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const { addVariantToCart, addCustomItemToCart, totalItemsCount, grandTotal } = useCart();
 
   // Recent bills state
@@ -36,11 +40,13 @@ export const PosBillingPage: React.FC = () => {
   const [billsLoading, setBillsLoading] = useState(true);
   const [printingBill, setPrintingBill] = useState<Bill | null>(null);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [settlingBill, setSettlingBill] = useState<Bill | null>(null);
 
-  // Quick product search dropdown (only shown when user types to add a product)
+  // Quick product search & category browser
   const [categories, setCategories] = useState<Category[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [productQuery, setProductQuery] = useState('');
   const debouncedQuery = useDebounce(productQuery, 200);
   const [searchResults, setSearchResults] = useState<Product[]>([]);
@@ -142,6 +148,11 @@ export const PosBillingPage: React.FC = () => {
             'success',
             `Added ${res.variant.product.name} (${res.variant.variantLabel})`
           );
+        } else if (!isAdmin) {
+          showToast(
+            'error',
+            `Unknown barcode "${code}". Ask Admin to register it in Inventory.`
+          );
         } else {
           setUnknownBarcode(code);
         }
@@ -149,7 +160,7 @@ export const PosBillingPage: React.FC = () => {
         showToast('error', err instanceof Error ? err.message : 'Barcode lookup failed');
       }
     },
-    [addVariantToCart, showToast]
+    [addVariantToCart, isAdmin, showToast]
   );
 
   useBarcodeKeyboard(handleBarcodeScanned, !showCheckout && !unknownBarcode && !showCameraScanner);
@@ -235,26 +246,138 @@ export const PosBillingPage: React.FC = () => {
           </button>
         </form>
 
-        {/* Quick Search Bar to Add Item (Dropdown appears only when typing) */}
-        <div className="relative">
-          <div className="bg-white p-2.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-2">
-            <Search className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
-            <input
-              type="text"
-              value={productQuery}
-              onChange={(e) => setProductQuery(e.target.value)}
-              placeholder="Type item name to add to bill (e.g. Jersey, Boots, Socks)..."
-              className="w-full py-1.5 pr-3 text-sm focus:outline-none"
-            />
-            {productQuery && (
-              <button
-                onClick={() => setProductQuery('')}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
+        {/* Quick Search & Category Filter Buttons */}
+        <div className="relative space-y-2.5">
+          <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs space-y-2.5">
+            <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-2.5 py-1 bg-slate-50/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-400">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <input
+                type="text"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="Type item name to add to bill (e.g. Jersey, Boots, Socks)..."
+                className="w-full py-1.5 pr-2 text-sm bg-transparent focus:outline-none"
+              />
+              {productQuery && (
+                <button
+                  onClick={() => setProductQuery('')}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {categories.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedCategoryId((prev) => (prev === '' ? null : ''))
+                  }
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                    selectedCategoryId === ''
+                      ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  All Items
+                </button>
+                {categories.map((cat) => {
+                  const active = selectedCategoryId === cat._id;
+                  return (
+                    <button
+                      key={cat._id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCategoryId(active ? null : cat._id)
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                        active
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+                {selectedCategoryId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId(null)}
+                    className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 inline-flex items-center gap-1"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Hide</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
+
+          {selectedCategoryId !== null && !productQuery.trim() && (() => {
+            const catProducts = allProducts.filter(
+              (p) => !selectedCategoryId || p.categoryId === selectedCategoryId
+            );
+            return (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 max-h-64 overflow-y-auto">
+                {catProducts.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No products found in this category.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                    {catProducts.map((product) => {
+                      const prices = product.variants.map((v) => v.sellingPrice);
+                      const minPrice = prices.length ? Math.min(...prices) : 0;
+                      const maxPrice = prices.length ? Math.max(...prices) : 0;
+                      const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);
+                      const isOutOfStock = !product.isCustomService && totalStock <= 0;
+
+                      return (
+                        <div
+                          key={product._id}
+                          className="p-2.5 rounded-xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/40 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-xs text-slate-900 truncate">
+                              {product.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {product.categoryName} •{' '}
+                              {product.isCustomService ? 'Service' : `${totalStock} left`}
+                            </p>
+                            <p className="text-xs font-extrabold text-sky-700 mt-0.5">
+                              {minPrice === maxPrice
+                                ? formatINR(minPrice)
+                                : `${formatINR(minPrice)}–${formatINR(maxPrice)}`}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isOutOfStock}
+                            onClick={() => {
+                              if (product.variants.length === 1 && !product.isCustomService) {
+                                addVariantToCart(product, product.variants[0]);
+                                showToast('success', `Added ${product.name}`);
+                              } else {
+                                setActiveProduct(product);
+                              }
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 text-white text-xs font-bold shrink-0 flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>{product.variants.length === 1 ? 'Add' : 'Pick'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {productQuery.trim() && (
             <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
@@ -423,6 +546,17 @@ export const PosBillingPage: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {isAdmin && bill.status === 'COMPLETED' && (
+                        <button
+                          onClick={() => setEditingBill(bill)}
+                          className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1"
+                          title="Edit Bill"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+
                       {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
                         <button
                           onClick={() => setSettlingBill(bill)}
@@ -522,21 +656,23 @@ export const PosBillingPage: React.FC = () => {
         onDetected={handleBarcodeScanned}
       />
 
-      <QuickRegisterBarcodeModal
-        barcode={unknownBarcode}
-        categories={categories}
-        existingProducts={allProducts}
-        onClose={() => setUnknownBarcode(null)}
-        onRegistered={({ product, variant, addToCart }) => {
-          loadCatalogMeta();
-          if (addToCart) {
-            addVariantToCart(product, variant);
-            showToast('success', `Saved & added ${product.name} (${variant.variantLabel})`);
-          } else {
-            showToast('success', `Saved ${product.name} (${variant.variantLabel}) to inventory`);
-          }
-        }}
-      />
+      {isAdmin && (
+        <QuickRegisterBarcodeModal
+          barcode={unknownBarcode}
+          categories={categories}
+          existingProducts={allProducts}
+          onClose={() => setUnknownBarcode(null)}
+          onRegistered={({ product, variant, addToCart }) => {
+            loadCatalogMeta();
+            if (addToCart) {
+              addVariantToCart(product, variant);
+              showToast('success', `Saved & added ${product.name} (${variant.variantLabel})`);
+            } else {
+              showToast('success', `Saved ${product.name} (${variant.variantLabel}) to inventory`);
+            }
+          }}
+        />
+      )}
 
       <CheckoutModal
         isOpen={showCheckout}
@@ -552,7 +688,22 @@ export const PosBillingPage: React.FC = () => {
         bill={selectedBill}
         onClose={() => setSelectedBill(null)}
         onPrint={(b) => setPrintingBill(b)}
+        onEdit={isAdmin ? (b) => setEditingBill(b) : undefined}
         onSettleCareOf={(b) => setSettlingBill(b)}
+        onUpdated={(updated) => {
+          setSelectedBill(updated);
+          loadRecentBills();
+        }}
+      />
+
+      <EditBillModal
+        bill={editingBill}
+        onClose={() => setEditingBill(null)}
+        onUpdated={() => {
+          loadRecentBills();
+          loadCatalogMeta();
+          showToast('success', 'Bill updated & inventory adjusted');
+        }}
       />
 
       <SettleCareOfModal

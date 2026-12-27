@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { NAV_ITEMS } from './Sidebar';
 
 export const MobileHeader: React.FC = () => {
-  const { owner, settings, logout } = useAuth();
+  const { owner, isAdmin, settings, logout } = useAuth();
 
   return (
     <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md text-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-200 max-sm:bg-gradient-to-r max-sm:from-slate-900 max-sm:via-indigo-950 max-sm:to-slate-900 max-sm:text-white max-sm:border-b-0 max-sm:shadow-md max-sm:px-3.5 max-sm:py-2.5 no-print">
@@ -18,7 +18,7 @@ export const MobileHeader: React.FC = () => {
             {settings?.shopName || 'Sportzo'}
           </p>
           <p className="text-[11px] text-indigo-600 font-semibold truncate max-sm:text-sky-300">
-            {owner?.name}
+            {owner?.name} • {isAdmin ? 'Admin' : 'Staff'}
           </p>
         </div>
       </div>
@@ -35,9 +35,18 @@ export const MobileHeader: React.FC = () => {
 };
 
 export const BottomNav: React.FC = () => {
+  const { isAdmin } = useAuth();
+  const visibleItems = isAdmin
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.to === '/pos' || item.to === '/inventory');
+
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-6 px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)] max-sm:bottom-2.5 max-sm:inset-x-2.5 max-sm:rounded-2xl max-sm:bg-slate-900/95 max-sm:border max-sm:border-slate-700/80 max-sm:shadow-2xl max-sm:shadow-slate-950/35 max-sm:px-1.5 max-sm:py-1.5 no-print">
-      {NAV_ITEMS.map(({ to, shortLabel, icon: Icon }) => (
+    <nav
+      className={`lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 ${
+        isAdmin ? 'grid-cols-6' : 'grid-cols-2'
+      } grid px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)] max-sm:bottom-2.5 max-sm:inset-x-2.5 max-sm:rounded-2xl max-sm:bg-slate-900/95 max-sm:border max-sm:border-slate-700/80 max-sm:shadow-2xl max-sm:shadow-slate-950/35 max-sm:px-1.5 max-sm:py-1.5 no-print`}
+    >
+      {visibleItems.map(({ to, shortLabel, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}

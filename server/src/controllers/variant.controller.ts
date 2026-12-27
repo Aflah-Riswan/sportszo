@@ -12,6 +12,14 @@ import { asyncHandler } from '../utils/asyncHandler';
 export class VariantController {
   constructor(private readonly variantService: IVariantService) {}
 
+  private sanitizeVariant(req: AuthenticatedRequest, variant: any) {
+    if (!variant || req.owner?.role !== 'STAFF') return variant;
+    const { costPrice: _c, product, ...rest } = variant;
+    if (!product) return rest;
+    const { supplierName: _sup, ...safeProd } = product;
+    return { ...rest, product: safeProd };
+  }
+
   lookupBarcode = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const barcode = String(req.params.barcode);
     const variant = await this.variantService.lookupByBarcode(barcode);
@@ -20,7 +28,7 @@ export class VariantController {
       data: {
         found: Boolean(variant),
         barcode,
-        variant,
+        variant: this.sanitizeVariant(req, variant),
       },
     });
   });
@@ -28,13 +36,19 @@ export class VariantController {
   search = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const q = String(req.query.q || '');
     const variants = await this.variantService.searchVariants(q);
-    res.status(200).json({ success: true, data: variants });
+    res.status(200).json({
+      success: true,
+      data: variants.map((v) => this.sanitizeVariant(req, v)),
+    });
   });
 
   lowStock = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const limit = req.query.limit ? Number(req.query.limit) : 50;
     const variants = await this.variantService.getLowStockVariants(limit);
-    res.status(200).json({ success: true, data: variants });
+    res.status(200).json({
+      success: true,
+      data: variants.map((v) => this.sanitizeVariant(req, v)),
+    });
   });
 
   create = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PlusCircle, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 interface CustomItemModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
   onClose,
   onAdd,
 }) => {
+  const { isAdmin } = useAuth();
   const [productName, setProductName] = useState('');
   const [variantLabel, setVariantLabel] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
@@ -118,7 +120,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Selling Price (₹) *
@@ -135,20 +137,22 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Purchase Cost (₹, Opt.)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={costPrice}
-                onChange={(e) => setCostPrice(e.target.value)}
-                placeholder="e.g. 80"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
+            {isAdmin && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Purchase Cost (₹, Opt.)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={costPrice}
+                  onChange={(e) => setCostPrice(e.target.value)}
+                  placeholder="e.g. 80"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           <div>

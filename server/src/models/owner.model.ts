@@ -9,6 +9,7 @@ const ownerSchema = new Schema<OwnerDocument>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     phone: { type: String, trim: true },
+    role: { type: String, enum: ['ADMIN', 'STAFF'], default: 'ADMIN' },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

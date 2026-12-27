@@ -3,6 +3,7 @@ import {
   Ban,
   Banknote,
   CheckCircle2,
+  Edit3,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -15,6 +16,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { BillDetailsModal } from '../components/pos/BillDetailsModal';
+import { EditBillModal } from '../components/pos/EditBillModal';
 import { SettleCareOfModal } from '../components/pos/SettleCareOfModal';
 import { PrintBillModal } from '../components/print/PrintBillModal';
 import { useAuth } from '../context/AuthContext';
@@ -52,6 +54,7 @@ export const TransactionsPage: React.FC = () => {
     splitBillCount: 0,
   });
   const [owners, setOwners] = useState<Owner[]>([]);
+  const [editingBill, setEditingBill] = useState<Bill | null>(null);
 
   const [paymentFilter, setPaymentFilter] = useState<'' | PaymentMethod>('');
   const [ownerFilter, setOwnerFilter] = useState('');
@@ -480,6 +483,17 @@ export const TransactionsPage: React.FC = () => {
                     <span>Details</span>
                   </button>
 
+                  {bill.status === 'COMPLETED' && (
+                    <button
+                      onClick={() => setEditingBill(bill)}
+                      className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
+                      title="Edit Bill Items & Payment"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                  )}
+
                   {bill.status === 'COMPLETED' && bill.paymentMethod === 'CARE_OF' && (
                     <button
                       onClick={() => setSettlingBill(bill)}
@@ -568,9 +582,18 @@ export const TransactionsPage: React.FC = () => {
         bill={selectedBill}
         onClose={() => setSelectedBill(null)}
         onPrint={(b) => setPrintBill(b)}
+        onEdit={(b) => setEditingBill(b)}
         onSettleCareOf={(b) => setSettlingBill(b)}
         onUpdated={(updated) => {
           setSelectedBill(updated);
+          loadTransactions();
+        }}
+      />
+
+      <EditBillModal
+        bill={editingBill}
+        onClose={() => setEditingBill(null)}
+        onUpdated={() => {
           loadTransactions();
         }}
       />

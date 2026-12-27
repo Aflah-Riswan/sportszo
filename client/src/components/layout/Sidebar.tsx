@@ -89,7 +89,10 @@ export const SIDEBAR_NAV_ITEMS = [
 ];
 
 export const Sidebar: React.FC = () => {
-  const { owner, settings, logout } = useAuth();
+  const { owner, isAdmin, settings, logout } = useAuth();
+  const visibleItems = isAdmin
+    ? SIDEBAR_NAV_ITEMS
+    : SIDEBAR_NAV_ITEMS.filter((item) => item.to === '/pos' || item.to === '/inventory');
 
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white/95 backdrop-blur-md text-slate-800 h-screen sticky top-0 border-r border-slate-200/80 no-print">
@@ -108,7 +111,7 @@ export const Sidebar: React.FC = () => {
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-        {SIDEBAR_NAV_ITEMS.map(
+        {visibleItems.map(
           ({ to, label, icon: Icon, activeClass, iconActiveClass, iconIdleClass }) => (
             <NavLink
               key={to}
@@ -144,7 +147,16 @@ export const Sidebar: React.FC = () => {
             {(owner?.name || 'O').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900 truncate">{owner?.name}</p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm font-bold text-slate-900 truncate">{owner?.name}</p>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold uppercase ${
+                  isAdmin ? 'bg-indigo-100 text-indigo-700' : 'bg-sky-100 text-sky-700'
+                }`}
+              >
+                {isAdmin ? 'Admin' : 'Staff'}
+              </span>
+            </div>
             <p className="text-[11px] text-slate-500 truncate">{owner?.email}</p>
           </div>
         </div>

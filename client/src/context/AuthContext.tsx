@@ -6,6 +6,8 @@ import { Owner, ShopSettings } from '../types';
 
 interface AuthContextValue {
   owner: Owner | null;
+  isAdmin: boolean;
+  isStaff: boolean;
   settings: ShopSettings | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -70,8 +72,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSettings(shopSettings);
   }, []);
 
+  const isStaff = owner?.role === 'STAFF';
+  const isAdmin = Boolean(owner) && !isStaff;
+
   return (
-    <AuthContext.Provider value={{ owner, settings, isLoading, login, logout, refreshSettings }}>
+    <AuthContext.Provider
+      value={{ owner, isAdmin, isStaff, settings, isLoading, login, logout, refreshSettings }}
+    >
       {children}
     </AuthContext.Provider>
   );

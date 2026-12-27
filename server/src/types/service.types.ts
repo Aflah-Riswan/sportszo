@@ -10,6 +10,7 @@ import {
   CreateBillDto,
   RecordCustomerReturnDto,
   SettleCareOfDto,
+  UpdateBillDto,
   VoidBillDto,
 } from '../dtos/bill.dto';
 import { CreateCategoryDto, UpdateCategoryDto } from '../dtos/category.dto';
@@ -110,6 +111,12 @@ export interface IVariantService {
 
 export interface IBillService {
   createBill(dto: CreateBillDto, ownerId: string, ownerName: string): Promise<IBill>;
+  updateBill(
+    id: string,
+    dto: UpdateBillDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IBill>;
   listBills(filter: BillQueryFilter): Promise<{
     bills: PaginatedResult<IBill>;
     summary: PaymentChannelSummary;

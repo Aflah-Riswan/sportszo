@@ -10,14 +10,27 @@ export const authApi = {
     }),
   me: () => apiRequest<Owner>('/auth/me'),
   listOwners: () => apiRequest<Owner[]>('/auth/owners'),
-  createOwner: (data: { name: string; email: string; password: string; phone?: string }) =>
+  createOwner: (data: {
+    name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    role?: 'ADMIN' | 'STAFF';
+  }) =>
     apiRequest<Owner>('/auth/owners', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
   updateOwner: (
     id: string,
-    data: { name?: string; email?: string; phone?: string; newPassword?: string; isActive?: boolean }
+    data: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      role?: 'ADMIN' | 'STAFF';
+      newPassword?: string;
+      isActive?: boolean;
+    }
   ) =>
     apiRequest<Owner>(`/auth/owners/${id}`, {
       method: 'PATCH',

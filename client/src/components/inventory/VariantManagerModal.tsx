@@ -8,12 +8,14 @@ const FIT_OPTIONS = ['Senior', 'Junior', 'Kids', 'Unisex / Free Fit'];
 
 interface VariantManagerModalProps {
   product: Product | null;
+  readOnly?: boolean;
   onClose: () => void;
   onUpdated: () => void;
 }
 
 export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   product,
+  readOnly = false,
   onClose,
   onUpdated,
 }) => {
@@ -229,16 +231,18 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
             <p className="text-sm font-medium text-slate-600">
               {product.variants.length} variant(s) available
             </p>
-            <button
-              onClick={() => setShowAddForm((s) => !s)}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{showAddForm ? 'Close Form' : 'Add New Variant'}</span>
-            </button>
+            {!readOnly && (
+              <button
+                onClick={() => setShowAddForm((s) => !s)}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{showAddForm ? 'Close Form' : 'Add New Variant'}</span>
+              </button>
+            )}
           </div>
 
-          {showAddForm && (
+          {!readOnly && showAddForm && (
             <form
               onSubmit={handleAddVariant}
               className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3"
@@ -409,6 +413,8 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                       </p>
                     </div>
 
+                    {!readOnly && (
+                      <>
                     <button
                       type="button"
                       onClick={() => openEditVariant(v)}
@@ -496,6 +502,8 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                    )}
+                      </>
                     )}
                   </div>
                 </div>

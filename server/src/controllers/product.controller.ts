@@ -11,6 +11,17 @@ import { asyncHandler } from '../utils/asyncHandler';
 export class ProductController {
   constructor(private readonly productService: IProductService) {}
 
+  private sanitizeForRole(req: AuthenticatedRequest, product: any) {
+    if (req.owner?.role !== 'STAFF') return product;
+    const { supplierName: _sup, ...rest } = product;
+    return {
+      ...rest,
+      variants: Array.isArray(product.variants)
+        ? product.variants.map(({ costPrice: _c, ...v }: any) => v)
+        : [],
+    };
+  }
+
   list = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const result = await this.productService.listProducts({
       search: req.query.search ? String(req.query.search) : undefined,
@@ -20,7 +31,8 @@ export class ProductController {
       page: req.query.page ? Number(req.query.page) : 1,
       limit: req.query.limit ? Number(req.query.limit) : 100,
     });
-    res.status(200).json({ success: true, data: result });
+    const items = result.items.map((p) => this.sanitizeForRole(req, p));
+    res.status(200).json({ success: true, data: { ...result, items } });
   });
 
   listSuppliers = asyncHandler<AuthenticatedRequest>(async (_req, res: Response) => {
@@ -30,11 +42,21 @@ export class ProductController {
 
   getById = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const product = await this.productService.getProductById(String(req.params.id));
-    res.status(200).json({ success: true, data: product });
+    res.status(200).json({ success: true, data: this.sanitizeForRole(req, product) });
   });
 
   getDetails = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
     const details = await this.productService.getProductDetails(String(req.params.id));
+    if (req.owner?.role === 'STAFF') {
+      res.status(200).json({
+        success: true,
+        data: {
+          product: this.sanitizeForRole(req, details.product),
+          stockMovements: [],
+        },
+      });
+      return;
+    }
     res.status(200).json({ success: true, data: details });
   });
 

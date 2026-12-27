@@ -26,7 +26,7 @@ describe('AuthService.deleteOwner', () => {
 
     const service = new AuthService(ownerRepo);
     await expect(service.deleteOwner('owner-2', 'owner-1')).rejects.toThrow(
-      'At least one active owner account is required'
+      'At least one active Admin account is required'
     );
     expect(ownerRepo.deleteById).not.toHaveBeenCalled();
   });
@@ -44,5 +44,43 @@ describe('AuthService.deleteOwner', () => {
     const service = new AuthService(ownerRepo);
     await service.deleteOwner('owner-2', 'owner-1');
     expect(ownerRepo.deleteById).toHaveBeenCalledWith('owner-2');
+  });
+
+  it('allows creating a STAFF account and deleting STAFF even with only 1 ADMIN left', async () => {
+    const ownerRepo = {
+      findByEmail: vi.fn(async () => null),
+      create: vi.fn(async (data) => ({ ...data, _id: 'staff-1', createdAt: new Date(), updatedAt: new Date() })),
+      findById: vi.fn(async () => ({ _id: 'staff-1', name: 'Cashier', email: 'staff@shop.in', role: 'STAFF', isActive: true })),
+      findAllActive: vi.fn(async () => [
+        { _id: 'owner-1', name: 'Aflah', email: 'a@shop.in', role: 'ADMIN', isActive: true },
+        { _id: 'staff-1', name: 'Cashier', email: 'staff@shop.in', role: 'STAFF', isActive: true },
+      ]),
+      deleteById: vi.fn(async () => true),
+      updateById: vi.fn(),
+    } as unknown as IOwnerRepository;
+
+    const service = new AuthService(ownerRepo);
+    const staff = await service.createOwner({
+      name: 'Cashier',
+      email: 'staff@shop.in',
+      password: 'password123',
+      role: 'STAFF',
+    });
+    expect(staff.role).toBe('STAFF');
+
+    await service.deleteOwner('staff-1', 'owner-1');
+    expect(ownerRepo.deleteById).toHaveBeenCalledWith('staff-1');
+
+    // Blocks downgrading the only active ADMIN
+    (ownerRepo.findById as any).mockResolvedValueOnce({
+      _id: 'owner-1',
+      name: 'Aflah',
+      email: 'a@shop.in',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    await expect(
+      service.updateOwner('owner-1', { role: 'STAFF' })
+    ).rejects.toThrow('At least one active Admin account is required');
   });
 });

@@ -4,10 +4,11 @@ import {
   createBillSchema,
   recordCustomerReturnSchema,
   settleCareOfSchema,
+  updateBillSchema,
   voidBillSchema,
 } from '../dtos/bill.dto';
 import { objectIdParamSchema } from '../dtos/common.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
 export function createBillRoutes(controller: BillController): Router {
@@ -17,6 +18,13 @@ export function createBillRoutes(controller: BillController): Router {
   router.get('/', controller.list);
   router.post('/', validateRequest(createBillSchema), controller.create);
   router.get('/:id', validateRequest(objectIdParamSchema, 'params'), controller.getById);
+  router.patch(
+    '/:id',
+    requireAdmin,
+    validateRequest(objectIdParamSchema, 'params'),
+    validateRequest(updateBillSchema),
+    controller.update
+  );
   router.post(
     '/:id/settle',
     validateRequest(objectIdParamSchema, 'params'),
@@ -25,12 +33,14 @@ export function createBillRoutes(controller: BillController): Router {
   );
   router.post(
     '/:id/void',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(voidBillSchema),
     controller.voidBill
   );
   router.post(
     '/:id/customer-return',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(recordCustomerReturnSchema),
     controller.recordCustomerReturn

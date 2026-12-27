@@ -28,6 +28,7 @@ export class AuthService implements IAuthService {
       name: owner.name,
       email: owner.email,
       phone: owner.phone,
+      role: owner.role === 'STAFF' ? 'STAFF' : 'ADMIN',
       isActive: owner.isActive,
     };
   }
@@ -45,7 +46,7 @@ export class AuthService implements IAuthService {
 
     const ownerPublic = this.toPublicDto(owner);
     const token = jwt.sign(
-      { id: owner._id, name: owner.name, email: owner.email },
+      { id: owner._id, name: owner.name, email: owner.email, role: ownerPublic.role },
       env.jwtSecret,
       { expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'] }
     );
@@ -77,6 +78,7 @@ export class AuthService implements IAuthService {
       name: dto.name,
       email: dto.email,
       phone: dto.phone,
+      role: dto.role === 'STAFF' ? 'STAFF' : 'ADMIN',
       passwordHash,
       isActive: true,
     });
@@ -87,6 +89,19 @@ export class AuthService implements IAuthService {
     const existing = await this.ownerRepo.findById(targetOwnerId);
     if (!existing) {
       throw new NotFoundError('Owner account not found');
+    }
+
+    const existingRole = existing.role === 'STAFF' ? 'STAFF' : 'ADMIN';
+    if (
+      existingRole === 'ADMIN' &&
+      (dto.role === 'STAFF' || dto.isActive === false)
+    ) {
+      const activeAdmins = (await this.ownerRepo.findAllActive()).filter(
+        (o) => (o.role || 'ADMIN') === 'ADMIN'
+      );
+      if (activeAdmins.length <= 1 && activeAdmins.some((a) => a._id === targetOwnerId)) {
+        throw new BadRequestError('At least one active Admin account is required');
+      }
     }
 
     if (dto.email && dto.email.toLowerCase() !== existing.email) {
@@ -100,6 +115,7 @@ export class AuthService implements IAuthService {
     if (dto.name !== undefined) patch.name = dto.name;
     if (dto.email !== undefined) patch.email = dto.email;
     if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.role !== undefined) patch.role = dto.role;
     if (dto.isActive !== undefined) patch.isActive = dto.isActive;
     if (dto.newPassword) {
       patch.passwordHash = await bcrypt.hash(dto.newPassword, 10);
@@ -117,12 +133,17 @@ export class AuthService implements IAuthService {
 
     const existing = await this.ownerRepo.findById(targetOwnerId);
     if (!existing) {
-      throw new NotFoundError('Owner account not found');
+      throw new NotFoundError('Account not found');
     }
 
-    const activeOwners = await this.ownerRepo.findAllActive();
-    if (activeOwners.length <= 1) {
-      throw new BadRequestError('At least one active owner account is required');
+    const existingRole = existing.role === 'STAFF' ? 'STAFF' : 'ADMIN';
+    if (existingRole === 'ADMIN') {
+      const activeAdmins = (await this.ownerRepo.findAllActive()).filter(
+        (o) => (o.role || 'ADMIN') === 'ADMIN'
+      );
+      if (activeAdmins.length <= 1) {
+        throw new BadRequestError('At least one active Admin account is required');
+      }
     }
 
     await this.ownerRepo.deleteById(targetOwnerId);

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Edit3,
   FileText,
   Printer,
   QrCode,
@@ -10,6 +11,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { billApi } from '../../services/bill.service';
 import { Bill } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/format';
@@ -18,6 +20,7 @@ interface BillDetailsModalProps {
   bill: Bill | null;
   onClose: () => void;
   onPrint: (bill: Bill) => void;
+  onEdit?: (bill: Bill) => void;
   onSettleCareOf?: (bill: Bill) => void;
   onUpdated?: (updatedBill: Bill) => void;
 }
@@ -26,9 +29,11 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
   bill,
   onClose,
   onPrint,
+  onEdit,
   onSettleCareOf,
   onUpdated,
 }) => {
+  const { isAdmin } = useAuth();
   const [returnItemIdx, setReturnItemIdx] = useState<number | null>(null);
   const [returnQty, setReturnQty] = useState('1');
   const [condition, setCondition] = useState<'DAMAGED' | 'GOOD'>('DAMAGED');
@@ -377,7 +382,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
                             Item Discount: -{formatINR(item.itemDiscount)}
                           </p>
                         )}
-                        {bill.status === 'COMPLETED' && remainingReturnable > 0 && (
+                        {isAdmin && bill.status === 'COMPLETED' && remainingReturnable > 0 && (
                           <button
                             type="button"
                             onClick={() => openReturnForm(idx)}
@@ -443,7 +448,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
               <span>Grand Total</span>
               <span className="text-indigo-700">{formatINR(bill.grandTotal)}</span>
             </div>
-            {bill.status === 'COMPLETED' && (
+            {isAdmin && bill.status === 'COMPLETED' && (
               <div className="flex justify-between items-center text-xs pt-2 border-t border-dashed border-slate-200">
                 <span className="text-slate-500">
                   Total Item Cost: <strong>{formatINR(bill.totalCost ?? 0)}</strong>
@@ -463,6 +468,19 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
 
         {/* Footer Actions */}
         <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-end gap-2.5">
+          {isAdmin && bill.status === 'COMPLETED' && onEdit && (
+            <button
+              onClick={() => {
+                onClose();
+                onEdit(bill);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>Edit Bill</span>
+            </button>
+          )}
+
           {bill.status === 'COMPLETED' &&
             bill.paymentMethod === 'CARE_OF' &&
             onSettleCareOf && (

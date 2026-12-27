@@ -11,16 +11,18 @@ export const changePasswordSchema = z.object({
 });
 
 export const createOwnerSchema = z.object({
-  name: z.string().trim().min(2, 'Owner name must be at least 2 characters').max(80),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
   email: z.string().trim().email('Valid email is required').toLowerCase(),
   password: z.string().min(6, 'Initial password must be at least 6 characters'),
   phone: z.string().trim().max(25).optional(),
+  role: z.enum(['ADMIN', 'STAFF']).default('ADMIN'),
 });
 
 export const updateOwnerSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   email: z.string().trim().email().toLowerCase().optional(),
   phone: z.string().trim().max(25).optional(),
+  role: z.enum(['ADMIN', 'STAFF']).optional(),
   newPassword: z.string().min(6).optional(),
   isActive: z.boolean().optional(),
 });
@@ -35,6 +37,7 @@ export interface OwnerPublicDto {
   name: string;
   email: string;
   phone?: string;
+  role: 'ADMIN' | 'STAFF';
   isActive: boolean;
 }
 

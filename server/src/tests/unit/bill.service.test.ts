@@ -421,4 +421,88 @@ describe('BillService', () => {
     expect(bill.paymentBreakdown.upiAmount).toBe(50);
     expect(bill.paymentBreakdown.upiId).toBe('sportszo@okaxis');
   });
+
+  it('allows Admin to edit a saved bill and adjusts inventory stock deltas accurately', async () => {
+    const storedBills: Record<string, any> = {};
+    const { billRepo, variantRepo, stockMovementRepo, settingsRepo, stockStore } = createMocks();
+    (billRepo.create as any).mockImplementation(async (data: any) => {
+      const b = { ...data, _id: 'bill-edit', createdAt: new Date(), updatedAt: new Date() };
+      storedBills['bill-edit'] = b;
+      return b;
+    });
+    (billRepo.findById as any).mockImplementation(async (id: string) => storedBills[id] || null);
+    (billRepo.updateById as any).mockImplementation(async (id: string, patch: any) => {
+      storedBills[id] = { ...storedBills[id], ...patch };
+      return storedBills[id];
+    });
+
+    const service = new BillService(billRepo, variantRepo, stockMovementRepo, settingsRepo);
+
+    const created = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 3,
+            unitPrice: 400,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'CASH',
+        paymentBreakdown: { cashAmount: 1200, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(stockStore['var-1'].stockQty).toBe(7); // 10 - 3
+
+    // Admin edits bill: reduces var-1 qty from 3 -> 1, adds var-2 qty 1, changes to SPLIT
+    const edited = await service.updateBill(
+      created._id,
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-1',
+            productName: 'Jerseys',
+            variantLabel: 'L / Blue',
+            quantity: 1,
+            unitPrice: 400,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+          {
+            productId: 'prod-2',
+            variantId: 'var-2',
+            productName: 'Football Boots',
+            variantLabel: 'UK 8 / Black',
+            quantity: 1,
+            unitPrice: 1200,
+            itemDiscount: 100,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'SPLIT',
+        paymentBreakdown: { cashAmount: 1000, upiAmount: 500, bankAmount: 0, careOfAmount: 0 },
+        customerName: 'Edited Customer',
+      },
+      'owner-1',
+      'Owner 1'
+    );
+
+    expect(stockStore['var-1'].stockQty).toBe(9); // restored 2 back (7 + 2)
+    expect(stockStore['var-2'].stockQty).toBe(0); // deducted 1 (1 - 1)
+    expect(edited.grandTotal).toBe(1500);
+    expect(edited.paymentMethod).toBe('SPLIT');
+    expect(edited.paymentBreakdown.cashAmount).toBe(1000);
+    expect(edited.paymentBreakdown.upiAmount).toBe(500);
+    expect(edited.customerName).toBe('Edited Customer');
+  });
 });

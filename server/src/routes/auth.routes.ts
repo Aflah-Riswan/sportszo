@@ -7,7 +7,7 @@ import {
   updateOwnerSchema,
 } from '../dtos/auth.dto';
 import { objectIdParamSchema } from '../dtos/common.dto';
-import { authenticateOwner } from '../middlewares/auth.middleware';
+import { authenticateOwner, requireAdmin } from '../middlewares/auth.middleware';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware';
 import { validateRequest } from '../middlewares/validate.middleware';
 
@@ -17,16 +17,18 @@ export function createAuthRoutes(controller: AuthController): Router {
 
   router.post('/login', loginLimiter, validateRequest(loginSchema), controller.login);
   router.get('/me', authenticateOwner, controller.me);
-  router.get('/owners', authenticateOwner, controller.listOwners);
+  router.get('/owners', authenticateOwner, requireAdmin, controller.listOwners);
   router.post(
     '/owners',
     authenticateOwner,
+    requireAdmin,
     validateRequest(createOwnerSchema),
     controller.createOwner
   );
   router.patch(
     '/owners/:id',
     authenticateOwner,
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(updateOwnerSchema),
     controller.updateOwner
@@ -34,6 +36,7 @@ export function createAuthRoutes(controller: AuthController): Router {
   router.delete(
     '/owners/:id',
     authenticateOwner,
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     controller.deleteOwner
   );

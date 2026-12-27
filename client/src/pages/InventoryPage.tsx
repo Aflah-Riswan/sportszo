@@ -20,6 +20,7 @@ import { VariantManagerModal } from '../components/inventory/VariantManagerModal
 import { BarcodeLookupModal } from '../components/scanner/BarcodeLookupModal';
 import { CameraScannerModal } from '../components/scanner/CameraScannerModal';
 import { QuickRegisterBarcodeModal } from '../components/scanner/QuickRegisterBarcodeModal';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useBarcodeKeyboard } from '../hooks/useBarcodeKeyboard';
 import { useDebounce } from '../hooks/useDebounce';
@@ -29,6 +30,7 @@ import { getCategoryTheme } from '../utils/categoryTheme';
 import { formatINR } from '../utils/format';
 
 export const InventoryPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const { addVariantToCart } = useCart();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -60,7 +62,7 @@ export const InventoryPage: React.FC = () => {
     try {
       const [cats, supplierList, prodRes] = await Promise.all([
         inventoryApi.getCategories(false),
-        inventoryApi.listSuppliers().catch(() => [] as string[]),
+        isAdmin ? inventoryApi.listSuppliers().catch(() => [] as string[]) : Promise.resolve([] as string[]),
         inventoryApi.getProducts({
           categoryId: selectedCategoryId || undefined,
           supplierName: selectedSupplier || undefined,
@@ -80,22 +82,27 @@ export const InventoryPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedCategoryId, selectedSupplier, debouncedSearch]);
+  }, [isAdmin, selectedCategoryId, selectedSupplier, debouncedSearch]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const handleBarcodeLookup = useCallback(async (raw: string) => {
-    const code = raw.trim();
-    if (!code) return;
-    const res = await inventoryApi.lookupBarcode(code);
-    if (res.found && res.variant) {
-      setScannedVariant(res.variant);
-    } else {
-      setUnknownBarcode(code);
-    }
-  }, []);
+  const handleBarcodeLookup = useCallback(
+    async (raw: string) => {
+      const code = raw.trim();
+      if (!code) return;
+      const res = await inventoryApi.lookupBarcode(code);
+      if (res.found && res.variant) {
+        setScannedVariant(res.variant);
+      } else if (isAdmin) {
+        setUnknownBarcode(code);
+      } else {
+        setToast(`Barcode "${code}" not found in inventory. Ask Admin to add it.`);
+      }
+    },
+    [isAdmin]
+  );
 
   useBarcodeKeyboard(
     handleBarcodeLookup,
@@ -154,27 +161,31 @@ export const InventoryPage: React.FC = () => {
             <span>Scan Barcode</span>
           </button>
 
-          <button
-            onClick={() => {
-              setEditingCategory(null);
-              setShowCategoryForm(true);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
-          >
-            <FolderPlus className="w-4 h-4 text-amber-600" />
-            <span>Categories</span>
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                onClick={() => {
+                  setEditingCategory(null);
+                  setShowCategoryForm(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
+              >
+                <FolderPlus className="w-4 h-4 text-amber-600" />
+                <span>Categories</span>
+              </button>
 
-          <button
-            onClick={() => {
-              setEditingProduct(null);
-              setShowProductForm(true);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm max-sm:col-span-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Product</span>
-          </button>
+              <button
+                onClick={() => {
+                  setEditingProduct(null);
+                  setShowProductForm(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm max-sm:col-span-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -188,71 +199,97 @@ export const InventoryPage: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap max-sm:grid max-sm:grid-cols-2 items-center gap-3 max-sm:gap-2">
-        <div className="relative flex-1 min-w-[220px] max-sm:min-w-0 max-sm:col-span-2">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by product name, SKU, barcode, size or color..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"
-          />
+      <div className="bg-white p-4 max-sm:p-3 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+        <div className="flex flex-wrap max-sm:grid max-sm:grid-cols-2 items-center gap-3 max-sm:gap-2">
+          <div className="relative flex-1 min-w-[220px] max-sm:min-w-0 max-sm:col-span-2">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by product name, SKU, barcode, size or color..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+            />
+          </div>
+
+          {isAdmin && (
+            <select
+              value={selectedSupplier}
+              onChange={(e) => setSelectedSupplier(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium max-sm:w-full"
+            >
+              <option value="">All Sellers ({suppliers.length})</option>
+              {suppliers.map((sup) => (
+                <option key={sup} value={sup}>
+                  Seller: {sup}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            onClick={() => setLowStockOnly((v) => !v)}
+            className={`px-3.5 py-2.5 rounded-xl border text-sm max-sm:text-xs font-bold flex items-center justify-center gap-1.5 max-sm:w-full ${
+              isAdmin ? '' : 'max-sm:col-span-2'
+            } ${
+              lowStockOnly
+                ? 'bg-amber-50 border-amber-400 text-amber-800'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <span>Low Stock Only</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 max-sm:w-full">
-          <select
-            value={selectedCategoryId}
-            onChange={(e) => setSelectedCategoryId(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium flex-1 min-w-0"
-          >
-            <option value="">All Categories ({categories.length})</option>
-            {categories.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {selectedCategoryId && (
+        {/* Category Filter Buttons */}
+        {categories.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <button
               type="button"
-              onClick={() => {
-                const cat = categories.find((c) => c._id === selectedCategoryId) || null;
-                setEditingCategory(cat);
-                setShowCategoryForm(true);
-              }}
-              className="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 shrink-0"
-              title="Rename Selected Category"
+              onClick={() => setSelectedCategoryId('')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                selectedCategoryId === ''
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+              }`}
             >
-              <Edit3 className="w-4 h-4" />
+              All Items
             </button>
-          )}
-        </div>
-
-        <select
-          value={selectedSupplier}
-          onChange={(e) => setSelectedSupplier(e.target.value)}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm max-sm:text-xs bg-white font-medium max-sm:w-full"
-        >
-          <option value="">All Sellers ({suppliers.length})</option>
-          {suppliers.map((sup) => (
-            <option key={sup} value={sup}>
-              Seller: {sup}
-            </option>
-          ))}
-        </select>
-
-        <button
-          onClick={() => setLowStockOnly((v) => !v)}
-          className={`px-3.5 py-2.5 rounded-xl border text-sm max-sm:text-xs font-bold flex items-center justify-center gap-1.5 max-sm:w-full max-sm:col-span-2 ${
-            lowStockOnly
-              ? 'bg-amber-50 border-amber-400 text-amber-800'
-              : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <AlertTriangle className="w-4 h-4 text-amber-500" />
-          <span>Low Stock Only</span>
-        </button>
+            {categories.map((c) => {
+              const active = selectedCategoryId === c._id;
+              return (
+                <button
+                  key={c._id}
+                  type="button"
+                  onClick={() => setSelectedCategoryId(active ? '' : c._id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  {c.name}
+                </button>
+              );
+            })}
+            {isAdmin && selectedCategoryId && (
+              <button
+                type="button"
+                onClick={() => {
+                  const cat = categories.find((c) => c._id === selectedCategoryId) || null;
+                  setEditingCategory(cat);
+                  setShowCategoryForm(true);
+                }}
+                className="px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold inline-flex items-center gap-1"
+                title="Rename Selected Category"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Rename</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Inventory Cards */}
@@ -328,30 +365,36 @@ export const InventoryPage: React.FC = () => {
                       <Eye className="w-4 h-4" />
                       <span className="sm:hidden">Details</span>
                     </button>
-                    <button
-                      onClick={() => {
-                        setEditingProduct(product);
-                        setShowProductForm(true);
-                      }}
-                      className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
-                      title="Edit Product"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
+                    {isAdmin && (
+                      <button
+                        onClick={() => {
+                          setEditingProduct(product);
+                          setShowProductForm(true);
+                        }}
+                        className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700"
+                        title="Edit Product"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       onClick={() => setManagingProduct(product)}
                       className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 max-sm:flex-1 max-sm:justify-center ${theme.pillBg} ${theme.pillText}`}
                     >
                       <Layers className="w-4 h-4" />
-                      <span>Variants ({product.variants.length})</span>
+                      <span>
+                        {isAdmin ? `Variants (${product.variants.length})` : `Stock (${product.variants.length})`}
+                      </span>
                     </button>
-                    <button
-                      onClick={() => setDeletingProduct(product)}
-                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600"
-                      title="Delete Product from App"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {isAdmin && (
+                      <button
+                        onClick={() => setDeletingProduct(product)}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600"
+                        title="Delete Product from App"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -423,22 +466,28 @@ export const InventoryPage: React.FC = () => {
 
       <VariantManagerModal
         product={managingProduct}
+        readOnly={!isAdmin}
         onClose={() => setManagingProduct(null)}
         onUpdated={loadData}
       />
 
       <ProductDetailsModal
         product={viewingProduct}
+        readOnly={!isAdmin}
         onClose={() => setViewingProduct(null)}
         onEdit={(p) => {
           setEditingProduct(p);
           setShowProductForm(true);
         }}
         onManageVariants={(p) => setManagingProduct(p)}
-        onDelete={(p) => {
-          setViewingProduct(null);
-          setDeletingProduct(p);
-        }}
+        onDelete={
+          isAdmin
+            ? (p) => {
+                setViewingProduct(null);
+                setDeletingProduct(p);
+              }
+            : undefined
+        }
       />
 
       {deletingProduct && (

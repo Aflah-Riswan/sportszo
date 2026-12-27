@@ -14,12 +14,15 @@ export type StockMovementType =
 
 export type PrintFormat = 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4' | 'A5';
 
+export type UserRole = 'ADMIN' | 'STAFF';
+
 export interface IOwner {
   _id: string;
   name: string;
   email: string;
   passwordHash: string;
   phone?: string;
+  role: UserRole;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
