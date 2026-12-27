@@ -36,10 +36,18 @@ const PAYMENT_FILTERS: Array<{ value: '' | PaymentMethod; label: string }> = [
   { value: 'CARE_OF', label: 'Care Of (Pay Later)' },
 ];
 
+function toLocalYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const TransactionsPage: React.FC = () => {
-  const { settings } = useAuth();
+  const { isAdmin, settings } = useAuth();
   const [searchParams] = useSearchParams();
   const initialPayment = (searchParams.get('paymentMethod') || '') as '' | PaymentMethod;
+  const defaultToday = !isAdmin && !initialPayment ? toLocalYmd(new Date()) : '';
   const [bills, setBills] = useState<Bill[]>([]);
   const [summary, setSummary] = useState<PaymentChannelSummary>({
     totalCash: 0,
@@ -61,8 +69,8 @@ export const TransactionsPage: React.FC = () => {
 
   const [paymentFilter, setPaymentFilter] = useState<'' | PaymentMethod>(initialPayment);
   const [ownerFilter, setOwnerFilter] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(defaultToday);
+  const [endDate, setEndDate] = useState(defaultToday);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [loading, setLoading] = useState(true);
@@ -74,8 +82,10 @@ export const TransactionsPage: React.FC = () => {
   const [voidReason, setVoidReason] = useState('');
 
   useEffect(() => {
-    authApi.listOwners().then(setOwners).catch(() => undefined);
-  }, []);
+    if (isAdmin) {
+      authApi.listOwners().then(setOwners).catch(() => undefined);
+    }
+  }, [isAdmin]);
 
   const loadTransactions = useCallback(async () => {
     setLoading(true);
@@ -102,20 +112,19 @@ export const TransactionsPage: React.FC = () => {
 
   const setQuickRange = (type: 'today' | 'week' | 'month' | 'all') => {
     const now = new Date();
-    const toYmd = (d: Date) => d.toISOString().slice(0, 10);
     if (type === 'today') {
-      const today = toYmd(now);
+      const today = toLocalYmd(now);
       setStartDate(today);
       setEndDate(today);
     } else if (type === 'week') {
       const weekAgo = new Date(now);
       weekAgo.setDate(now.getDate() - 6);
-      setStartDate(toYmd(weekAgo));
-      setEndDate(toYmd(now));
+      setStartDate(toLocalYmd(weekAgo));
+      setEndDate(toLocalYmd(now));
     } else if (type === 'month') {
       const first = new Date(now.getFullYear(), now.getMonth(), 1);
-      setStartDate(toYmd(first));
-      setEndDate(toYmd(now));
+      setStartDate(toLocalYmd(first));
+      setEndDate(toLocalYmd(now));
     } else {
       setStartDate('');
       setEndDate('');
@@ -139,51 +148,54 @@ export const TransactionsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl max-sm:text-xl font-extrabold tracking-tight text-slate-900">
-            Sales &amp; Reports
+            {isAdmin ? 'Sales & Reports' : 'Sales & History'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Track Hand Cash, QR Code &amp; Care Of (Pay Later) bills — and export Excel / PDF
-            reports.
+            {isAdmin
+              ? 'Track Hand Cash, QR Code & Care Of (Pay Later) bills — and export Excel / PDF reports.'
+              : 'View your total sales today, Hand Cash / QR breakdown, Care Of pending, and bill history.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
-          <button
-            disabled={bills.length === 0}
-            onClick={() =>
-              exportSalesToExcel({
-                bills,
-                summary,
-                settings,
-                startDate,
-                endDate,
-                paymentFilterLabel: activeFilterLabel,
-              })
-            }
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export Excel</span>
-          </button>
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:w-full">
+            <button
+              disabled={bills.length === 0}
+              onClick={() =>
+                exportSalesToExcel({
+                  bills,
+                  summary,
+                  settings,
+                  startDate,
+                  endDate,
+                  paymentFilterLabel: activeFilterLabel,
+                })
+              }
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export Excel</span>
+            </button>
 
-          <button
-            disabled={bills.length === 0}
-            onClick={() =>
-              exportSalesToPdf({
-                bills,
-                summary,
-                settings,
-                startDate,
-                endDate,
-                paymentFilterLabel: activeFilterLabel,
-              })
-            }
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
-          >
-            <FileText className="w-4 h-4 text-rose-400" />
-            <span>Export PDF</span>
-          </button>
-        </div>
+            <button
+              disabled={bills.length === 0}
+              onClick={() =>
+                exportSalesToPdf({
+                  bills,
+                  summary,
+                  settings,
+                  startDate,
+                  endDate,
+                  paymentFilterLabel: activeFilterLabel,
+                })
+              }
+              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
+            >
+              <FileText className="w-4 h-4 text-rose-400" />
+              <span>Export PDF</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Quick Date Pills */}
@@ -214,8 +226,12 @@ export const TransactionsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 5 Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 max-sm:gap-2.5">
+      {/* Summary Cards */}
+      <div
+        className={`grid grid-cols-2 sm:grid-cols-3 ${
+          isAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+        } gap-3.5 max-sm:gap-2.5`}
+      >
         <div className="bg-white p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">Total Sales</span>
@@ -229,22 +245,26 @@ export const TransactionsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-emerald-50/85 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-emerald-800">
-            <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">Total Profit</span>
-            <TrendingUp className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-emerald-700" />
+        {isAdmin && (
+          <div className="bg-emerald-50/85 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-emerald-200/80 shadow-xs">
+            <div className="flex items-center justify-between text-emerald-800">
+              <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
+                Total Profit
+              </span>
+              <TrendingUp className="w-5 h-5 max-sm:w-4 max-sm:h-4 text-emerald-700" />
+            </div>
+            <p
+              className={`text-2xl max-sm:text-xl font-extrabold mt-1.5 ${
+                (summary.totalProfit ?? 0) >= 0 ? 'text-emerald-950' : 'text-rose-700'
+              }`}
+            >
+              {formatINR(summary.totalProfit ?? 0)}
+            </p>
+            <p className="text-xs max-sm:text-[11px] text-emerald-700 mt-1">
+              Item cost: {formatINR(summary.totalCost ?? 0)}
+            </p>
           </div>
-          <p
-            className={`text-2xl max-sm:text-xl font-extrabold mt-1.5 ${
-              (summary.totalProfit ?? 0) >= 0 ? 'text-emerald-950' : 'text-rose-700'
-            }`}
-          >
-            {formatINR(summary.totalProfit ?? 0)}
-          </p>
-          <p className="text-xs max-sm:text-[11px] text-emerald-700 mt-1">
-            Item cost: {formatINR(summary.totalCost ?? 0)}
-          </p>
-        </div>
+        )}
 
         <div className="bg-teal-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-teal-200/80 shadow-xs">
           <div className="flex items-center justify-between text-teal-800">
@@ -272,7 +292,11 @@ export const TransactionsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-amber-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-amber-200/80 shadow-xs max-sm:col-span-2">
+        <div
+          className={`bg-amber-50/80 p-4 max-sm:p-3.5 rounded-3xl max-sm:rounded-2xl border border-amber-200/80 shadow-xs ${
+            isAdmin ? 'max-sm:col-span-2' : ''
+          }`}
+        >
           <div className="flex items-center justify-between text-amber-800">
             <span className="text-[11px] max-sm:text-[10px] font-bold uppercase">
               Care Of (Pending)
@@ -306,7 +330,11 @@ export const TransactionsPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 max-sm:grid-cols-2 max-sm:gap-2">
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            isAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+          } gap-3 max-sm:grid-cols-2 max-sm:gap-2`}
+        >
           <div className="relative sm:col-span-2 lg:col-span-2 max-sm:col-span-2">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -318,18 +346,20 @@ export const TransactionsPage: React.FC = () => {
             />
           </div>
 
-          <select
-            value={ownerFilter}
-            onChange={(e) => setOwnerFilter(e.target.value)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white max-sm:col-span-2 w-full"
-          >
-            <option value="">All Owners</option>
-            {owners.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+          {isAdmin && (
+            <select
+              value={ownerFilter}
+              onChange={(e) => setOwnerFilter(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white max-sm:col-span-2 w-full"
+            >
+              <option value="">All Owners</option>
+              {owners.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <input
             type="date"
@@ -455,7 +485,7 @@ export const TransactionsPage: React.FC = () => {
                     {formatINR(bill.grandTotal)}
                   </p>
                   <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0">
-                    {bill.status === 'COMPLETED' && (
+                    {isAdmin && bill.status === 'COMPLETED' && (
                       <p
                         className={`text-xs font-bold ${
                           (bill.totalProfit ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'
@@ -486,7 +516,7 @@ export const TransactionsPage: React.FC = () => {
                     <span>Details</span>
                   </button>
 
-                  {bill.status === 'COMPLETED' && (
+                  {isAdmin && bill.status === 'COMPLETED' && (
                     <button
                       onClick={() => setEditingBill(bill)}
                       className="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold flex items-center justify-center gap-1 max-sm:flex-1"
@@ -515,7 +545,7 @@ export const TransactionsPage: React.FC = () => {
                     <span>Print</span>
                   </button>
 
-                  {bill.status === 'COMPLETED' && (
+                  {isAdmin && bill.status === 'COMPLETED' && (
                     <button
                       onClick={() => {
                         setVoidingBill(bill);
@@ -585,7 +615,7 @@ export const TransactionsPage: React.FC = () => {
         bill={selectedBill}
         onClose={() => setSelectedBill(null)}
         onPrint={(b) => setPrintBill(b)}
-        onEdit={(b) => setEditingBill(b)}
+        onEdit={isAdmin ? (b) => setEditingBill(b) : undefined}
         onSettleCareOf={(b) => setSettlingBill(b)}
         onUpdated={(updated) => {
           setSelectedBill(updated);
@@ -593,13 +623,15 @@ export const TransactionsPage: React.FC = () => {
         }}
       />
 
-      <EditBillModal
-        bill={editingBill}
-        onClose={() => setEditingBill(null)}
-        onUpdated={() => {
-          loadTransactions();
-        }}
-      />
+      {isAdmin && (
+        <EditBillModal
+          bill={editingBill}
+          onClose={() => setEditingBill(null)}
+          onUpdated={() => {
+            loadTransactions();
+          }}
+        />
+      )}
 
       <SettleCareOfModal
         bill={settlingBill}

@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, Trophy } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { NAV_ITEMS } from './Sidebar';
+import { NAV_ITEMS, SHOP_EXPENSE_NAV_ITEM } from './Sidebar';
 
 export const MobileHeader: React.FC = () => {
   const { owner, isAdmin, settings, logout } = useAuth();
@@ -38,12 +38,12 @@ export const BottomNav: React.FC = () => {
   const { isAdmin } = useAuth();
   const visibleItems = isAdmin
     ? NAV_ITEMS
-    : NAV_ITEMS.filter((item) => item.to === '/pos' || item.to === '/inventory');
+    : [NAV_ITEMS[0], NAV_ITEMS[1], SHOP_EXPENSE_NAV_ITEM, NAV_ITEMS[3]];
 
   return (
     <nav
       className={`lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 ${
-        isAdmin ? 'grid-cols-6' : 'grid-cols-2'
+        isAdmin ? 'grid-cols-6' : 'grid-cols-4'
       } grid px-1 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.05)] max-sm:bottom-2.5 max-sm:inset-x-2.5 max-sm:rounded-2xl max-sm:bg-slate-900/95 max-sm:border max-sm:border-slate-700/80 max-sm:shadow-2xl max-sm:shadow-slate-950/35 max-sm:px-1.5 max-sm:py-1.5 no-print`}
     >
       {visibleItems.map(({ to, shortLabel, icon: Icon }) => (

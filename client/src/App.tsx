@@ -87,22 +87,8 @@ export const App: React.FC = () => {
                 >
                   <Route index element={<RoleHomeRedirect />} />
                   <Route path="pos" element={<PosBillingPage />} />
-                  <Route
-                    path="sales"
-                    element={
-                      <AdminRoute>
-                        <TransactionsPage />
-                      </AdminRoute>
-                    }
-                  />
-                  <Route
-                    path="transactions"
-                    element={
-                      <AdminRoute>
-                        <Navigate to="/sales" replace />
-                      </AdminRoute>
-                    }
-                  />
+                  <Route path="sales" element={<TransactionsPage />} />
+                  <Route path="transactions" element={<Navigate to="/sales" replace />} />
                   <Route
                     path="expenses"
                     element={
@@ -111,14 +97,7 @@ export const App: React.FC = () => {
                       </AdminRoute>
                     }
                   />
-                  <Route
-                    path="shop-expenses"
-                    element={
-                      <AdminRoute>
-                        <ShopExpensesPage />
-                      </AdminRoute>
-                    }
-                  />
+                  <Route path="shop-expenses" element={<ShopExpensesPage />} />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route
                     path="dashboard"

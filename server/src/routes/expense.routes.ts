@@ -13,28 +13,36 @@ import { validateRequest } from '../middlewares/validate.middleware';
 export function createExpenseRoutes(controller: ExpenseController): Router {
   const router = Router();
 
-  router.use(authenticateOwner, requireAdmin);
+  router.use(authenticateOwner);
   router.get('/', controller.list);
   router.post('/', validateRequest(createExpenseSchema), controller.create);
   router.post(
     '/:id/payments',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(addPurchasePaymentSchema),
     controller.addPayment
   );
   router.post(
     '/:id/returns',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(returnPurchaseItemSchema),
     controller.returnItem
   );
   router.post(
     '/:id/delete',
+    requireAdmin,
     validateRequest(objectIdParamSchema, 'params'),
     validateRequest(softDeleteExpenseSchema),
     controller.softDelete
   );
-  router.delete('/:id', validateRequest(objectIdParamSchema, 'params'), controller.softDelete);
+  router.delete(
+    '/:id',
+    requireAdmin,
+    validateRequest(objectIdParamSchema, 'params'),
+    controller.softDelete
+  );
 
   return router;
 }

@@ -71,19 +71,21 @@ export const NAV_ITEMS = [
   },
 ];
 
+export const SHOP_EXPENSE_NAV_ITEM = {
+  to: '/shop-expenses',
+  label: 'Shop Expenses',
+  shortLabel: 'Expenses',
+  icon: Building2,
+  activeClass: 'bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200',
+  iconActiveClass: 'bg-fuchsia-600 text-white',
+  iconIdleClass: 'bg-fuchsia-50 text-fuchsia-600',
+};
+
 export const SIDEBAR_NAV_ITEMS = [
   NAV_ITEMS[0],
   NAV_ITEMS[1],
   NAV_ITEMS[2],
-  {
-    to: '/shop-expenses',
-    label: 'Shop Expenses',
-    shortLabel: 'Shop',
-    icon: Building2,
-    activeClass: 'bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200',
-    iconActiveClass: 'bg-fuchsia-600 text-white',
-    iconIdleClass: 'bg-fuchsia-50 text-fuchsia-600',
-  },
+  SHOP_EXPENSE_NAV_ITEM,
   NAV_ITEMS[3],
   NAV_ITEMS[4],
   {
@@ -102,7 +104,9 @@ export const Sidebar: React.FC = () => {
   const { owner, isAdmin, settings, logout } = useAuth();
   const visibleItems = isAdmin
     ? SIDEBAR_NAV_ITEMS
-    : SIDEBAR_NAV_ITEMS.filter((item) => item.to === '/pos' || item.to === '/inventory');
+    : SIDEBAR_NAV_ITEMS.filter((item) =>
+        ['/pos', '/sales', '/shop-expenses', '/inventory'].includes(item.to)
+      ).map((item) => (item.to === '/sales' ? { ...item, label: 'Sales & History' } : item));
 
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white/95 backdrop-blur-md text-slate-800 h-screen sticky top-0 border-r border-slate-200/80 no-print">

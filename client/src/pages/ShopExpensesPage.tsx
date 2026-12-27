@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { expenseApi } from '../services/expense.service';
 import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
@@ -81,6 +82,7 @@ const SHOP_EXPENSE_CATEGORIES: Array<{
 ];
 
 export const ShopExpensesPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [summary, setSummary] = useState<ExpenseSummary>({
     totalAmount: 0,
@@ -247,22 +249,24 @@ export const ShopExpensesPage: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Quick Tab Switcher for Mobile & Seamless Costs Navigation */}
-      <div className="inline-flex max-sm:grid max-sm:grid-cols-2 max-sm:w-full p-1 rounded-2xl bg-slate-200/75 border border-slate-200 gap-1">
-        <Link
-          to="/expenses"
-          className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all"
-        >
-          <Wallet className="w-4 h-4" />
-          <span>Seller Purchases</span>
-        </Link>
-        <Link
-          to="/shop-expenses"
-          className="px-4 py-2 rounded-xl bg-white text-fuchsia-800 shadow-xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5"
-        >
-          <Building2 className="w-4 h-4" />
-          <span>Shop Expenses</span>
-        </Link>
-      </div>
+      {isAdmin && (
+        <div className="inline-flex max-sm:grid max-sm:grid-cols-2 max-sm:w-full p-1 rounded-2xl bg-slate-200/75 border border-slate-200 gap-1">
+          <Link
+            to="/expenses"
+            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all"
+          >
+            <Wallet className="w-4 h-4" />
+            <span>Seller Purchases</span>
+          </Link>
+          <Link
+            to="/shop-expenses"
+            className="px-4 py-2 rounded-xl bg-white text-fuchsia-800 shadow-xs text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5"
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Shop Expenses</span>
+          </Link>
+        </div>
+      )}
 
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -524,7 +528,7 @@ export const ShopExpensesPage: React.FC = () => {
                         </button>
                       )}
 
-                      {!isDeleted && (
+                      {isAdmin && !isDeleted && (
                         <button
                           onClick={() => {
                             setDeletingExpense(exp);

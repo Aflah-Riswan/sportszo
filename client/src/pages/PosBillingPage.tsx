@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { BillDetailsModal } from '../components/pos/BillDetailsModal';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CheckoutModal } from '../components/pos/CheckoutModal';
@@ -28,15 +29,16 @@ import { useBarcodeKeyboard } from '../hooks/useBarcodeKeyboard';
 import { useDebounce } from '../hooks/useDebounce';
 import { billApi } from '../services/bill.service';
 import { inventoryApi } from '../services/inventory.service';
-import { Bill, Category, Product } from '../types';
+import { Bill, Category, PaymentChannelSummary, Product } from '../types';
 import { formatDateTime, formatINR } from '../utils/format';
 
 export const PosBillingPage: React.FC = () => {
   const { isAdmin } = useAuth();
   const { addVariantToCart, addCustomItemToCart, totalItemsCount, grandTotal } = useCart();
 
-  // Recent bills state
+  // Recent bills & Today's summary state
   const [recentBills, setRecentBills] = useState<Bill[]>([]);
+  const [todaySummary, setTodaySummary] = useState<PaymentChannelSummary | null>(null);
   const [billsLoading, setBillsLoading] = useState(true);
   const [printingBill, setPrintingBill] = useState<Bill | null>(null);
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
@@ -72,11 +74,24 @@ export const PosBillingPage: React.FC = () => {
   const loadRecentBills = useCallback(async () => {
     setBillsLoading(true);
     try {
-      const res = await billApi.listBills({
-        includeVoided: false,
-        limit: 20,
-      });
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+      const [res, todayRes] = await Promise.all([
+        billApi.listBills({
+          includeVoided: false,
+          limit: 20,
+        }),
+        billApi.listBills({
+          startDate: today,
+          endDate: today,
+          includeVoided: false,
+          limit: 1,
+        }),
+      ]);
       setRecentBills(res.bills.items);
+      setTodaySummary(todayRes.summary);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Failed to load recent bills');
     } finally {
@@ -448,6 +463,67 @@ export const PosBillingPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Today's Sales Quick Summary */}
+        {todaySummary && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  Today&apos;s Sales
+                </span>
+                <span className="font-extrabold text-sm text-slate-900">
+                  {formatINR(todaySummary.grandTotal)}
+                </span>
+                <span className="text-[11px] text-slate-500 ml-1">
+                  ({todaySummary.billCount} bill)
+                </span>
+              </div>
+              <div className="h-6 w-px bg-slate-200 hidden sm:block" />
+              <div>
+                <span className="text-[10px] font-bold uppercase text-teal-600 block">
+                  Hand Cash
+                </span>
+                <span className="font-bold text-teal-800">
+                  {formatINR(todaySummary.totalCash)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-violet-600 block">
+                  QR Code
+                </span>
+                <span className="font-bold text-violet-800">
+                  {formatINR(todaySummary.totalUpi)}
+                </span>
+              </div>
+              {(todaySummary.totalCareOf ?? 0) > 0 && (
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-amber-600 block">
+                    Care Of
+                  </span>
+                  <span className="font-bold text-amber-800">
+                    {formatINR(todaySummary.totalCareOf ?? 0)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/shop-expenses"
+                className="px-3 py-1.5 rounded-xl bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-800 text-xs font-bold"
+              >
+                + Shop Expense
+              </Link>
+              <Link
+                to="/sales"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+              >
+                Sale History →
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Recent Bills Section */}
         <div className="flex-1 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col overflow-hidden">
