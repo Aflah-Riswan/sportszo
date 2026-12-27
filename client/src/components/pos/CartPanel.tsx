@@ -21,6 +21,28 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
     totalItemsCount,
   } = useCart();
 
+  const billFloorErrors = items.reduce<string[]>((acc, item) => {
+    if (item.mrp && item.minSellingPrice !== undefined) {
+      if (item.unitPrice < item.minSellingPrice - 0.01) {
+        acc.push(`${item.productName}: min ₹${item.minSellingPrice}`);
+      } else if (item.unitPrice > item.mrp + 0.01) {
+        acc.push(`${item.productName}: max MRP ₹${item.mrp}`);
+      } else if (subtotal > 0 && billDiscount > 0) {
+        const lineNet = Math.max(0, item.quantity * item.unitPrice - (item.itemDiscount || 0));
+        const share = (Math.min(subtotal, billDiscount) * lineNet) / subtotal;
+        const effectiveUnit = (lineNet - share) / item.quantity;
+        if (effectiveUnit < item.minSellingPrice - 0.01) {
+          acc.push(
+            `${item.productName}: discount drops unit price below min ₹${item.minSellingPrice}`
+          );
+        }
+      }
+    }
+    return acc;
+  }, []);
+
+  const hasPriceViolation = billFloorErrors.length > 0;
+
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm flex flex-col h-full">
       <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -58,11 +80,19 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
           items.map((item) => {
             const lineGross = item.quantity * item.unitPrice;
             const lineNet = Math.max(0, lineGross - (item.itemDiscount || 0));
+            const hasBounds = Boolean(item.mrp && item.minSellingPrice !== undefined);
+            const belowMin =
+              hasBounds && item.unitPrice < (item.minSellingPrice ?? 0) - 0.01;
+            const aboveMrp = hasBounds && item.unitPrice > (item.mrp ?? 0) + 0.01;
 
             return (
               <div
                 key={item.cartKey}
-                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5"
+                className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                  belowMin || aboveMrp
+                    ? 'bg-rose-50/70 border-rose-300'
+                    : 'bg-slate-50 border-slate-200/80'
+                }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -104,15 +134,30 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                       <span className="text-[11px] text-slate-500 font-semibold">₹</span>
                       <input
                         type="number"
-                        min="0"
+                        min={hasBounds ? item.minSellingPrice : 0}
+                        max={hasBounds ? item.mrp : undefined}
                         value={item.unitPrice}
                         onChange={(e) =>
                           updateItemPriceAndDiscount(item.cartKey, {
                             unitPrice: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
+                        onBlur={() => {
+                          if (!hasBounds) return;
+                          if (item.unitPrice < (item.minSellingPrice ?? 0)) {
+                            updateItemPriceAndDiscount(item.cartKey, {
+                              unitPrice: item.minSellingPrice,
+                            });
+                          } else if (item.mrp && item.unitPrice > item.mrp) {
+                            updateItemPriceAndDiscount(item.cartKey, {
+                              unitPrice: item.mrp,
+                            });
+                          }
+                        }}
                         aria-label="Unit price"
-                        className="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-right"
+                        className={`w-16 px-2 py-1 rounded-lg border bg-white text-xs font-bold text-right ${
+                          belowMin || aboveMrp ? 'border-rose-400 text-rose-700' : 'border-slate-300'
+                        }`}
                       />
                     </div>
                     <span className="font-extrabold text-sm text-indigo-700 min-w-[64px] text-right">
@@ -120,6 +165,38 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
                     </span>
                   </div>
                 </div>
+
+                {hasBounds && (
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] pt-1 border-t border-slate-200/70">
+                    <span className={belowMin || aboveMrp ? 'text-rose-700 font-bold' : 'text-slate-500'}>
+                      Allowed: {formatINR(item.minSellingPrice ?? 0)} – {formatINR(item.mrp ?? 0)}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateItemPriceAndDiscount(item.cartKey, {
+                            unitPrice: item.minSellingPrice,
+                          })
+                        }
+                        className="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold"
+                      >
+                        Min {formatINR(item.minSellingPrice ?? 0)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateItemPriceAndDiscount(item.cartKey, {
+                            unitPrice: item.mrp,
+                          })
+                        }
+                        className="px-1.5 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold"
+                      >
+                        MRP {formatINR(item.mrp ?? 0)}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })
@@ -127,6 +204,12 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
       </div>
 
       <div className="p-4 border-t border-slate-200 bg-slate-50/80 space-y-3 rounded-b-3xl">
+        {hasPriceViolation && (
+          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            Cannot sell below minimum price ({billFloorErrors[0]}).
+          </div>
+        )}
+
         <div className="space-y-1.5 text-sm">
           <div className="flex justify-between text-slate-600">
             <span>Subtotal</span>
@@ -152,7 +235,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({ onCheckout }) => {
         </div>
 
         <button
-          disabled={items.length === 0}
+          disabled={items.length === 0 || hasPriceViolation}
           onClick={onCheckout}
           className="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-base shadow-sm transition-colors active:scale-[0.99]"
         >

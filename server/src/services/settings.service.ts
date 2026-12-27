@@ -21,6 +21,7 @@ export class SettingsService implements ISettingsService {
       currencySymbol: '₹',
       currencyCode: 'INR',
       defaultPrintFormat: 'THERMAL_80MM',
+      defaultSellingPricePercent: 10,
       receiptFooterNote: 'Thank you for shopping with us! Exchange within 7 days with bill.',
     });
   }

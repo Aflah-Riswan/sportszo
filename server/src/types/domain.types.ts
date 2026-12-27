@@ -73,6 +73,7 @@ export interface IProductVariant {
   variantLabel: string;
   attributes: IVariantAttributes;
   costPrice: number;
+  mrp?: number;
   sellingPrice: number;
   stockQty: number;
   damagedQty?: number;
@@ -186,6 +187,7 @@ export interface IShopSettings {
   currencySymbol: string;
   currencyCode: string;
   defaultPrintFormat: PrintFormat;
+  defaultSellingPricePercent?: number;
   receiptFooterNote?: string;
   updatedBy?: string;
   updatedAt: Date;

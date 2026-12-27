@@ -8,6 +8,7 @@ export const updateSettingsSchema = z.object({
   upiId: z.string().trim().max(100).optional(),
   upiPayeeName: z.string().trim().max(100).optional(),
   defaultPrintFormat: z.enum(['THERMAL_80MM', 'THERMAL_58MM', 'A4', 'A5']).optional(),
+  defaultSellingPricePercent: z.number().min(0).max(90).optional(),
   receiptFooterNote: z.string().trim().max(240).optional(),
 });
 

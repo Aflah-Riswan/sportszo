@@ -84,9 +84,16 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
                       </p>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                      <span className="font-extrabold text-indigo-700 text-base">
-                        {formatINR(variant.sellingPrice)}
-                      </span>
+                      <div>
+                        <span className="font-extrabold text-indigo-700 text-base block">
+                          {formatINR(variant.mrp && variant.mrp > 0 ? variant.mrp : variant.sellingPrice)}
+                        </span>
+                        {variant.mrp && variant.mrp > variant.sellingPrice && (
+                          <span className="text-[10.5px] font-semibold text-slate-500">
+                            Min {formatINR(variant.sellingPrice)}
+                          </span>
+                        )}
+                      </div>
                       <span
                         className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           outOfStock

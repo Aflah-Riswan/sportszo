@@ -17,6 +17,7 @@ export const SettingsPage: React.FC = () => {
   const [upiId, setUpiId] = useState('');
   const [upiPayeeName, setUpiPayeeName] = useState('');
   const [defaultPrintFormat, setDefaultPrintFormat] = useState<PrintFormat>('THERMAL_80MM');
+  const [defaultSellingPricePercent, setDefaultSellingPricePercent] = useState('10');
   const [receiptFooterNote, setReceiptFooterNote] = useState('');
   const [savingShop, setSavingShop] = useState(false);
   const [shopMsg, setShopMsg] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export const SettingsPage: React.FC = () => {
       setUpiId(settings.upiId || '');
       setUpiPayeeName(settings.upiPayeeName || '');
       setDefaultPrintFormat(settings.defaultPrintFormat || 'THERMAL_80MM');
+      setDefaultSellingPricePercent(String(settings.defaultSellingPricePercent ?? 10));
       setReceiptFooterNote(settings.receiptFooterNote || '');
     }
   }, [settings]);
@@ -73,6 +75,7 @@ export const SettingsPage: React.FC = () => {
         upiId,
         upiPayeeName,
         defaultPrintFormat,
+        defaultSellingPricePercent: Math.min(90, Math.max(0, Number(defaultSellingPricePercent) || 0)),
         receiptFooterNote,
       });
       await refreshSettings();
@@ -266,6 +269,24 @@ export const SettingsPage: React.FC = () => {
               <option value="A4">A4 Invoice</option>
               <option value="A5">A5 Invoice</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Default Min Selling Price (% below MRP)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="90"
+              step="1"
+              value={defaultSellingPricePercent}
+              onChange={(e) => setDefaultSellingPricePercent(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Auto-calculates default Minimum Selling Price from MRP when adding new products (e.g. 10% = ₹900 floor on ₹1,000 MRP).
+            </p>
           </div>
 
           <div>

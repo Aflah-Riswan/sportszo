@@ -403,8 +403,12 @@ export const InventoryPage: React.FC = () => {
                       }`}
                     >
                       {v.variantLabel} •{' '}
-                      <strong className={theme.priceText}>{formatINR(v.sellingPrice)}</strong> (
-                      {product.isCustomService ? 'Svc' : v.stockQty})
+                      <strong className={theme.priceText}>
+                        {v.mrp && v.mrp > v.sellingPrice
+                          ? `${formatINR(v.sellingPrice)}–${formatINR(v.mrp)}`
+                          : formatINR(v.sellingPrice)}
+                      </strong>{' '}
+                      ({product.isCustomService ? 'Svc' : v.stockQty})
                     </span>
                   ))}
                   {product.variants.length > 6 && (

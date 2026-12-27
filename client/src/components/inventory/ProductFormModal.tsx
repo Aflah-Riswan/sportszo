@@ -12,6 +12,7 @@ interface VariantDraft {
   fit: string;
   barcode: string;
   costPrice: string;
+  mrp: string;
   sellingPrice: string;
   stockQty: string;
   lowStockThreshold: string;
@@ -32,6 +33,7 @@ const EMPTY_VARIANT: VariantDraft = {
   fit: 'Senior',
   barcode: '',
   costPrice: '0',
+  mrp: '',
   sellingPrice: '',
   stockQty: '10',
   lowStockThreshold: '5',
@@ -45,7 +47,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onSaved,
   onOpenNewCategory,
 }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, settings } = useAuth();
+  const defaultMinPct = settings?.defaultSellingPricePercent ?? 10;
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [brand, setBrand] = useState('');
@@ -86,13 +89,38 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   const updateVariantField = (idx: number, field: keyof VariantDraft, value: string) => {
     setVariants((prev) =>
-      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        if (field === 'mrp') {
+          const mrpVal = Number(value);
+          const autoSell =
+            value.trim() !== '' && Number.isFinite(mrpVal) && mrpVal > 0
+              ? String(Math.round(mrpVal * (1 - defaultMinPct / 100) * 100) / 100)
+              : row.sellingPrice;
+          return { ...row, mrp: value, sellingPrice: autoSell };
+        }
+        return { ...row, [field]: value };
+      })
     );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!editingProduct) {
+      for (let i = 0; i < variants.length; i++) {
+        const mrpNum = Number(variants[i].mrp);
+        const sellNum = Number(variants[i].sellingPrice);
+        if (variants[i].mrp.trim() && mrpNum > 0 && sellNum > mrpNum) {
+          setError(
+            `Variant #${i + 1}: Min Selling Price (₹${sellNum}) cannot be higher than MRP (₹${mrpNum}).`
+          );
+          return;
+        }
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -122,6 +150,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               ...(v.fit.trim() ? { fit: v.fit.trim() } : {}),
             },
             costPrice: isAdmin ? Math.max(0, Number(v.costPrice) || 0) : 0,
+            mrp: v.mrp.trim() && Number(v.mrp) > 0 ? Number(v.mrp) : undefined,
             sellingPrice: Math.max(0, Number(v.sellingPrice) || 0),
             stockQty: Math.max(0, parseInt(v.stockQty, 10) || 0),
             lowStockThreshold: Math.max(0, parseInt(v.lowStockThreshold, 10) || 5),
@@ -355,18 +384,38 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Selling Price (₹) *
+                        MRP (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 599"
+                        value={v.mrp}
+                        onChange={(e) => updateVariantField(idx, 'mrp', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Min Selling Price (₹) *
                       </label>
                       <input
                         type="number"
                         required
                         min="0"
                         step="0.01"
-                        placeholder="e.g. 499"
+                        placeholder={`Auto ${defaultMinPct}% off MRP`}
                         value={v.sellingPrice}
                         onChange={(e) => updateVariantField(idx, 'sellingPrice', e.target.value)}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                       />
+                      {v.mrp.trim() && Number(v.mrp) > 0 && (
+                        <p className="text-[10px] text-indigo-600 mt-0.5">
+                          Default: {defaultMinPct}% below MRP
+                        </p>
+                      )}
                     </div>
 
                     {isAdmin && (

@@ -27,7 +27,8 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
   onRegistered,
   allowAddToCart = true,
 }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, settings } = useAuth();
+  const defaultMinPct = settings?.defaultSellingPricePercent ?? 10;
   const [mode, setMode] = useState<'new' | 'existing'>('new');
   const [existingProductId, setExistingProductId] = useState('');
   const [productName, setProductName] = useState('');
@@ -38,6 +39,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
   const [costPrice, setCostPrice] = useState('0');
+  const [mrp, setMrp] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [stockQty, setStockQty] = useState('10');
   const [addToCart, setAddToCart] = useState(allowAddToCart);
@@ -54,6 +56,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
       setSize('');
       setColor('');
       setCostPrice('0');
+      setMrp('');
       setSellingPrice('');
       setStockQty('10');
       setAddToCart(allowAddToCart);
@@ -74,7 +77,12 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
 
     const priceNum = Number(sellingPrice);
     if (!Number.isFinite(priceNum) || priceNum < 0 || sellingPrice.trim() === '') {
-      setError('Please enter a valid selling price');
+      setError('Please enter a valid minimum selling price');
+      return;
+    }
+    const mrpNum = Number(mrp);
+    if (mrp.trim() && mrpNum > 0 && priceNum > mrpNum) {
+      setError(`Min Selling Price (₹${priceNum}) cannot be higher than MRP (₹${mrpNum}).`);
       return;
     }
 
@@ -96,6 +104,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
           ...(color.trim() ? { color: color.trim() } : {}),
         },
         costPrice: isAdmin ? Math.max(0, Number(costPrice) || 0) : 0,
+        mrp: mrp.trim() && mrpNum > 0 ? mrpNum : undefined,
         sellingPrice: priceNum,
         stockQty: Math.max(0, parseInt(stockQty, 10) || 0),
         lowStockThreshold: 5,
@@ -282,7 +291,29 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Selling Price (₹) *
+                MRP (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={mrp}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMrp(val);
+                  const num = Number(val);
+                  if (val.trim() && Number.isFinite(num) && num > 0) {
+                    setSellingPrice(String(Math.round(num * (1 - defaultMinPct / 100) * 100) / 100));
+                  }
+                }}
+                placeholder="599"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Min Selling Price (₹) *
               </label>
               <input
                 type="number"
@@ -291,7 +322,7 @@ export const QuickRegisterBarcodeModal: React.FC<QuickRegisterBarcodeModalProps>
                 step="0.01"
                 value={sellingPrice}
                 onChange={(e) => setSellingPrice(e.target.value)}
-                placeholder="499"
+                placeholder={`Auto ${defaultMinPct}% off`}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>

@@ -25,6 +25,7 @@ export interface CreateProductDto {
     variantLabel?: string;
     attributes: VariantAttributes;
     costPrice: number;
+    mrp?: number;
     sellingPrice: number;
     stockQty: number;
     lowStockThreshold: number;
@@ -41,6 +42,7 @@ export interface QuickRegisterBarcodeDto {
   attributes: VariantAttributes;
   variantLabel?: string;
   costPrice: number;
+  mrp?: number;
   sellingPrice: number;
   stockQty: number;
   lowStockThreshold: number;
@@ -53,6 +55,7 @@ export interface CreateVariantDto {
   variantLabel?: string;
   attributes: VariantAttributes;
   costPrice: number;
+  mrp?: number;
   sellingPrice: number;
   stockQty: number;
   lowStockThreshold: number;
@@ -64,6 +67,7 @@ export interface UpdateVariantDto {
   variantLabel?: string;
   attributes?: VariantAttributes;
   costPrice?: number;
+  mrp?: number;
   sellingPrice?: number;
   lowStockThreshold?: number;
   isActive?: boolean;
@@ -122,6 +126,7 @@ export interface UpdateSettingsDto {
   upiId?: string;
   upiPayeeName?: string;
   defaultPrintFormat?: PrintFormat;
+  defaultSellingPricePercent?: number;
   receiptFooterNote?: string;
 }
 

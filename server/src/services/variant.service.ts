@@ -60,6 +60,10 @@ export class VariantService implements IVariantService {
       throw new ConflictError(`SKU "${sku}" already exists`);
     }
 
+    if (dto.mrp !== undefined && dto.mrp > 0 && dto.sellingPrice > dto.mrp) {
+      throw new BadRequestError('Minimum selling price cannot be higher than MRP');
+    }
+
     const variantLabel = dto.variantLabel?.trim() || buildVariantLabel(dto.attributes);
 
     const created = await this.variantRepo.create({
@@ -69,6 +73,7 @@ export class VariantService implements IVariantService {
       variantLabel,
       attributes: dto.attributes,
       costPrice: dto.costPrice,
+      mrp: dto.mrp !== undefined && dto.mrp > 0 ? dto.mrp : undefined,
       sellingPrice: dto.sellingPrice,
       stockQty: dto.stockQty,
       lowStockThreshold: dto.lowStockThreshold,
@@ -105,6 +110,12 @@ export class VariantService implements IVariantService {
       }
     }
 
+    const nextSelling = dto.sellingPrice ?? existing.sellingPrice;
+    const nextMrp = dto.mrp !== undefined ? (dto.mrp > 0 ? dto.mrp : undefined) : existing.mrp;
+    if (nextMrp !== undefined && nextMrp > 0 && nextSelling > nextMrp) {
+      throw new BadRequestError('Minimum selling price cannot be higher than MRP');
+    }
+
     const nextAttributes = dto.attributes ?? existing.attributes;
     const nextLabel =
       dto.variantLabel?.trim() ||
@@ -112,6 +123,7 @@ export class VariantService implements IVariantService {
 
     const updated = await this.variantRepo.updateById(id, {
       ...dto,
+      mrp: nextMrp,
       barcode: dto.barcode !== undefined ? cleanBarcode : existing.barcode,
       attributes: nextAttributes,
       variantLabel: nextLabel,

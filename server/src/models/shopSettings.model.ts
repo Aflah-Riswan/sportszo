@@ -18,6 +18,12 @@ const shopSettingsSchema = new Schema<ShopSettingsDocument>(
       enum: ['THERMAL_80MM', 'THERMAL_58MM', 'A4', 'A5'],
       default: 'THERMAL_80MM',
     },
+    defaultSellingPricePercent: {
+      type: Number,
+      min: 0,
+      max: 90,
+      default: 10,
+    },
     receiptFooterNote: {
       type: String,
       default: 'Thank you for shopping with us! Exchange within 7 days with bill.',

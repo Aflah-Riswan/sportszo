@@ -67,6 +67,9 @@ export class ProductService implements IProductService {
     }
 
     for (const v of dto.variants) {
+      if (v.mrp !== undefined && v.mrp > 0 && v.sellingPrice > v.mrp) {
+        throw new BadRequestError('Minimum selling price cannot be higher than MRP');
+      }
       if (v.barcode && v.barcode.trim()) {
         const dupBarcode = await this.variantRepo.findByBarcode(v.barcode.trim());
         if (dupBarcode) {
@@ -97,6 +100,7 @@ export class ProductService implements IProductService {
         variantLabel: label,
         attributes: v.attributes,
         costPrice: v.costPrice,
+        mrp: v.mrp !== undefined && v.mrp > 0 ? v.mrp : undefined,
         sellingPrice: v.sellingPrice,
         stockQty: v.stockQty,
         lowStockThreshold: v.lowStockThreshold,
@@ -174,6 +178,10 @@ export class ProductService implements IProductService {
         }));
     }
 
+    if (dto.mrp !== undefined && dto.mrp > 0 && dto.sellingPrice > dto.mrp) {
+      throw new BadRequestError('Minimum selling price cannot be higher than MRP');
+    }
+
     const variantLabel = dto.variantLabel?.trim() || buildVariantLabel(dto.attributes);
     const sku = generateSku(product.name, dto.attributes);
 
@@ -184,6 +192,7 @@ export class ProductService implements IProductService {
       variantLabel,
       attributes: dto.attributes,
       costPrice: dto.costPrice,
+      mrp: dto.mrp !== undefined && dto.mrp > 0 ? dto.mrp : undefined,
       sellingPrice: dto.sellingPrice,
       stockQty: dto.stockQty,
       lowStockThreshold: dto.lowStockThreshold,

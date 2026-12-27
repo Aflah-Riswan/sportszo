@@ -20,7 +20,8 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   onClose,
   onUpdated,
 }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, settings } = useAuth();
+  const defaultMinPct = settings?.defaultSellingPricePercent ?? 10;
   const canEditOrDelete = !readOnly && isAdmin;
   const canAddOrRestock = !readOnly;
   const [showAddForm, setShowAddForm] = useState(false);
@@ -28,6 +29,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   const [color, setColor] = useState('');
   const [fit, setFit] = useState('Senior');
   const [barcode, setBarcode] = useState('');
+  const [mrp, setMrp] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [costPrice, setCostPrice] = useState('0');
   const [stockQty, setStockQty] = useState('10');
@@ -38,6 +40,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   const [editColor, setEditColor] = useState('');
   const [editFit, setEditFit] = useState('');
   const [editBarcode, setEditBarcode] = useState('');
+  const [editMrp, setEditMrp] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editCost, setEditCost] = useState('');
   const [editThreshold, setEditThreshold] = useState('');
@@ -63,6 +66,12 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
   const handleAddVariant = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const mrpNum = Number(mrp);
+    const sellNum = Math.max(0, Number(sellingPrice) || 0);
+    if (mrp.trim() && mrpNum > 0 && sellNum > mrpNum) {
+      setError(`Min Selling Price (₹${sellNum}) cannot be higher than MRP (₹${mrpNum}).`);
+      return;
+    }
     setBusy(true);
     try {
       await inventoryApi.createVariant({
@@ -74,7 +83,8 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
           ...(fit.trim() ? { fit: fit.trim() } : {}),
         },
         costPrice: isAdmin ? Math.max(0, Number(costPrice) || 0) : 0,
-        sellingPrice: Math.max(0, Number(sellingPrice) || 0),
+        mrp: mrp.trim() && mrpNum > 0 ? mrpNum : undefined,
+        sellingPrice: sellNum,
         stockQty: Math.max(0, parseInt(stockQty, 10) || 0),
         lowStockThreshold: Math.max(0, parseInt(lowStockThreshold, 10) || 5),
       });
@@ -82,6 +92,7 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
       setColor('');
       setFit('Senior');
       setBarcode('');
+      setMrp('');
       setSellingPrice('');
       setCostPrice('0');
       setStockQty('10');
@@ -108,8 +119,9 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
     setEditColor(v.attributes?.color || '');
     setEditFit(v.attributes?.fit || '');
     setEditBarcode(v.barcode || '');
+    setEditMrp(v.mrp && v.mrp > 0 ? String(v.mrp) : '');
     setEditPrice(String(v.sellingPrice));
-    setEditCost(String(v.costPrice));
+    setEditCost(String(v.costPrice ?? 0));
     setEditThreshold(String(v.lowStockThreshold));
   };
 
@@ -117,6 +129,12 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
     e.preventDefault();
     if (!editingVariant) return;
     setError(null);
+    const mrpNum = Number(editMrp);
+    const sellNum = Math.max(0, Number(editPrice) || 0);
+    if (editMrp.trim() && mrpNum > 0 && sellNum > mrpNum) {
+      setError(`Min Selling Price (₹${sellNum}) cannot be higher than MRP (₹${mrpNum}).`);
+      return;
+    }
     setBusy(true);
     try {
       await inventoryApi.updateVariant(editingVariant._id, {
@@ -127,7 +145,8 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
           color: editColor.trim() || undefined,
           fit: editFit.trim() || undefined,
         },
-        sellingPrice: Math.max(0, Number(editPrice) || 0),
+        mrp: editMrp.trim() && mrpNum > 0 ? mrpNum : 0,
+        sellingPrice: sellNum,
         costPrice: Math.max(0, Number(editCost) || 0),
         lowStockThreshold: Math.max(0, parseInt(editThreshold, 10) || 5),
       });
@@ -310,14 +329,35 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Selling Price (₹) *
+                    MRP (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 599"
+                    value={mrp}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMrp(val);
+                      const num = Number(val);
+                      if (val.trim() && Number.isFinite(num) && num > 0) {
+                        setSellingPrice(String(Math.round(num * (1 - defaultMinPct / 100) * 100) / 100));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Min Selling Price (₹) *
                   </label>
                   <input
                     type="number"
                     required
                     min="0"
                     step="0.01"
-                    placeholder="e.g. 499"
+                    placeholder={`Auto ${defaultMinPct}% off MRP`}
                     value={sellingPrice}
                     onChange={(e) => setSellingPrice(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
@@ -403,8 +443,13 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="text-right mr-2">
                       <p className="font-extrabold text-sm text-indigo-700">
-                        {formatINR(v.sellingPrice)}
+                        {v.mrp && v.mrp > 0 ? `MRP ${formatINR(v.mrp)}` : formatINR(v.sellingPrice)}
                       </p>
+                      {v.mrp && v.mrp > 0 && (
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          Min Sell: {formatINR(v.sellingPrice)}
+                        </p>
+                      )}
                       <p
                         className={`text-xs font-semibold ${
                           v.stockQty <= v.lowStockThreshold ? 'text-rose-600' : 'text-slate-600'
@@ -589,7 +634,27 @@ export const VariantManagerModal: React.FC<VariantManagerModalProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                          Selling Price (₹)
+                          MRP (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={editMrp}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditMrp(val);
+                            const num = Number(val);
+                            if (val.trim() && Number.isFinite(num) && num > 0) {
+                              setEditPrice(String(Math.round(num * (1 - defaultMinPct / 100) * 100) / 100));
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Min Selling Price (₹)
                         </label>
                         <input
                           type="number"

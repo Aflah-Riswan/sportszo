@@ -448,6 +448,10 @@ export const ProfitSummaryPage: React.FC = () => {
               <span className="font-extrabold">{formatINR(report.itemSummary.itemCost)}</span>
             </div>
             <div>
+              <span className="text-white/75 text-xs block">Discounts Given</span>
+              <span className="font-extrabold">{formatINR(report.itemSummary.itemDiscount)}</span>
+            </div>
+            <div>
               <span className="text-white/75 text-xs block">Item Profit</span>
               <span className="font-extrabold">
                 {formatINR(report.itemSummary.itemProfit)} ({filteredMarginPct}%)
@@ -492,6 +496,7 @@ export const ProfitSummaryPage: React.FC = () => {
                     <th className="text-left px-3 py-3 font-bold">Category</th>
                     <th className="text-right px-3 py-3 font-bold">Qty Sold</th>
                     <th className="text-right px-3 py-3 font-bold">Sales</th>
+                    <th className="text-right px-3 py-3 font-bold">Discount</th>
                     <th className="text-right px-3 py-3 font-bold">Item Cost</th>
                     <th className="text-right px-3 py-3 font-bold">Profit</th>
                     <th className="text-right px-5 py-3 font-bold">Margin</th>
@@ -521,6 +526,9 @@ export const ProfitSummaryPage: React.FC = () => {
                         </td>
                         <td className="px-3 py-3 text-right font-bold text-sky-800">
                           {formatINR(row.totalSales)}
+                        </td>
+                        <td className="px-3 py-3 text-right text-rose-600 font-semibold">
+                          {row.totalDiscount > 0 ? `-${formatINR(row.totalDiscount)}` : '—'}
                         </td>
                         <td className="px-3 py-3 text-right text-slate-600">
                           {formatINR(row.totalCost)}
@@ -574,8 +582,13 @@ export const ProfitSummaryPage: React.FC = () => {
                         {formatINR(row.totalProfit)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                       <span>Sales: <strong>{formatINR(row.totalSales)}</strong></span>
+                      {row.totalDiscount > 0 && (
+                        <span className="text-rose-600 font-semibold">
+                          Disc: -{formatINR(row.totalDiscount)}
+                        </span>
+                      )}
                       <span>Cost: <strong>{formatINR(row.totalCost)}</strong></span>
                       <span className="font-bold text-emerald-700">{marginPct}% margin</span>
                     </div>

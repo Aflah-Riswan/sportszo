@@ -39,6 +39,7 @@ export interface ProductVariant {
   variantLabel: string;
   attributes: VariantAttributes;
   costPrice?: number;
+  mrp?: number;
   sellingPrice: number;
   stockQty: number;
   damagedQty?: number;
@@ -71,6 +72,8 @@ export interface BillItem {
   quantity: number;
   unitPrice: number;
   costPrice?: number;
+  mrp?: number;
+  minSellingPrice?: number;
   itemDiscount: number;
   lineTotal: number;
   lineCost?: number;
@@ -161,6 +164,7 @@ export interface ShopSettings {
   currencySymbol: string;
   currencyCode: string;
   defaultPrintFormat: PrintFormat;
+  defaultSellingPricePercent?: number;
   receiptFooterNote?: string;
 }
 
@@ -189,6 +193,8 @@ export interface CartItem {
   maxStock?: number;
   unitPrice: number;
   costPrice?: number;
+  mrp?: number;
+  minSellingPrice?: number;
   itemDiscount: number;
   isCustomItem: boolean;
   customNote?: string;

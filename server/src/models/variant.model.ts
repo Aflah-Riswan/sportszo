@@ -18,6 +18,7 @@ const variantSchema = new Schema<VariantDocument>(
       default: {},
     },
     costPrice: { type: Number, required: true, min: 0, default: 0 },
+    mrp: { type: Number, min: 0 },
     sellingPrice: { type: Number, required: true, min: 0 },
     stockQty: { type: Number, required: true, min: 0, default: 0 },
     damagedQty: { type: Number, required: true, min: 0, default: 0 },

@@ -83,6 +83,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return prev;
         }
 
+        const hasMrp = typeof variant.mrp === 'number' && variant.mrp > 0;
+        const initialPrice = hasMrp ? variant.mrp! : variant.sellingPrice;
+
         return [
           ...prev,
           {
@@ -95,8 +98,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             barcode: variant.barcode,
             quantity: 1,
             maxStock: product.isCustomService ? undefined : variant.stockQty,
-            unitPrice: variant.sellingPrice,
+            unitPrice: initialPrice,
             costPrice: variant.costPrice,
+            mrp: hasMrp ? variant.mrp : undefined,
+            minSellingPrice: hasMrp ? variant.sellingPrice : undefined,
             itemDiscount: 0,
             isCustomItem: product.isCustomService,
             customNote,

@@ -339,7 +339,9 @@ export const PosBillingPage: React.FC = () => {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
                     {catProducts.map((product) => {
-                      const prices = product.variants.map((v) => v.sellingPrice);
+                      const prices = product.variants.map((v) =>
+                        v.mrp && v.mrp > 0 ? v.mrp : v.sellingPrice
+                      );
                       const minPrice = prices.length ? Math.min(...prices) : 0;
                       const maxPrice = prices.length ? Math.max(...prices) : 0;
                       const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);

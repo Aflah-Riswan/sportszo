@@ -103,6 +103,7 @@ export class BillService implements IBillService {
 
     try {
       const computedItems: IBillItem[] = [];
+      const variantPriceFloors = new Map<string, { minSellingPrice: number; mrp: number }>();
 
       for (const item of dto.items) {
         const gross = item.quantity * item.unitPrice;
@@ -115,6 +116,30 @@ export class BillService implements IBillService {
           const existingVariant = await this.variantRepo.findById(item.variantId);
           if (!existingVariant) {
             throw new NotFoundError(`Variant not found for "${item.productName}"`);
+          }
+
+          if (existingVariant.mrp && existingVariant.mrp > 0) {
+            const minAllowed = existingVariant.sellingPrice;
+            const maxAllowed = existingVariant.mrp;
+            if (item.unitPrice < minAllowed - 0.01) {
+              throw new BadRequestError(
+                `Price for "${item.productName}" cannot be below minimum selling price ₹${minAllowed}`
+              );
+            }
+            if (item.unitPrice > maxAllowed + 0.01) {
+              throw new BadRequestError(
+                `Price for "${item.productName}" cannot exceed MRP ₹${maxAllowed}`
+              );
+            }
+            if (lineTotal / item.quantity < minAllowed - 0.01) {
+              throw new BadRequestError(
+                `Item discount brings "${item.productName}" below minimum selling price ₹${minAllowed}`
+              );
+            }
+            variantPriceFloors.set(item.variantId, {
+              minSellingPrice: minAllowed,
+              mrp: maxAllowed,
+            });
           }
 
           unitCost = Math.max(0, existingVariant.costPrice ?? 0);
@@ -162,6 +187,20 @@ export class BillService implements IBillService {
 
       const subtotal = roundMoney(computedItems.reduce((acc, it) => acc + it.lineTotal, 0));
       const billDiscount = Math.min(subtotal, dto.billDiscount ?? 0);
+      if (billDiscount > 0 && subtotal > 0) {
+        for (const it of computedItems) {
+          if (!it.variantId || it.isCustomItem) continue;
+          const floor = variantPriceFloors.get(it.variantId);
+          if (!floor) continue;
+          const billDiscShare = (billDiscount * it.lineTotal) / subtotal;
+          const effectiveUnitNet = (it.lineTotal - billDiscShare) / it.quantity;
+          if (effectiveUnitNet < floor.minSellingPrice - 0.01) {
+            throw new BadRequestError(
+              `Bill discount drops "${it.productName}" to ₹${roundMoney(effectiveUnitNet)}, below minimum selling price ₹${floor.minSellingPrice}`
+            );
+          }
+        }
+      }
       const grandTotal = roundMoney(Math.max(0, subtotal - billDiscount));
       const totalCost = roundMoney(
         computedItems.reduce((acc, it) => acc + (it.lineCost ?? 0), 0)
@@ -531,7 +570,10 @@ export class BillService implements IBillService {
     ]);
 
     // Pre-verify variants and available stock for any net increase in sold qty
-    const variantMeta = new Map<string, { productId: string; stockQty: number; costPrice: number }>();
+    const variantMeta = new Map<
+      string,
+      { productId: string; stockQty: number; costPrice: number; sellingPrice: number; mrp?: number }
+    >();
     for (const vId of allVariantIds) {
       const v = await this.variantRepo.findById(vId);
       if (!v) {
@@ -541,6 +583,8 @@ export class BillService implements IBillService {
         productId: v.productId,
         stockQty: v.stockQty,
         costPrice: v.costPrice ?? 0,
+        sellingPrice: v.sellingPrice,
+        mrp: v.mrp,
       });
 
       const oldQty = oldQtyByVariant.get(vId) ?? 0;
@@ -589,10 +633,25 @@ export class BillService implements IBillService {
 
         let unitCost = Math.max(0, item.costPrice ?? 0);
         if (item.variantId && !item.isCustomItem) {
-          unitCost =
-            oldCostByVariant.get(item.variantId) ??
-            variantMeta.get(item.variantId)?.costPrice ??
-            unitCost;
+          const meta = variantMeta.get(item.variantId);
+          if (meta?.mrp && meta.mrp > 0) {
+            if (item.unitPrice < meta.sellingPrice - 0.01) {
+              throw new BadRequestError(
+                `Price for "${item.productName}" cannot be below minimum selling price ₹${meta.sellingPrice}`
+              );
+            }
+            if (item.unitPrice > meta.mrp + 0.01) {
+              throw new BadRequestError(
+                `Price for "${item.productName}" cannot exceed MRP ₹${meta.mrp}`
+              );
+            }
+            if (lineTotal / item.quantity < meta.sellingPrice - 0.01) {
+              throw new BadRequestError(
+                `Item discount brings "${item.productName}" below minimum selling price ₹${meta.sellingPrice}`
+              );
+            }
+          }
+          unitCost = oldCostByVariant.get(item.variantId) ?? meta?.costPrice ?? unitCost;
         }
 
         const lineCost = roundMoney(unitCost * item.quantity);
@@ -619,6 +678,20 @@ export class BillService implements IBillService {
 
       const subtotal = roundMoney(computedItems.reduce((acc, it) => acc + it.lineTotal, 0));
       const billDiscount = Math.min(subtotal, dto.billDiscount ?? 0);
+      if (billDiscount > 0 && subtotal > 0) {
+        for (const it of computedItems) {
+          if (!it.variantId || it.isCustomItem) continue;
+          const meta = variantMeta.get(it.variantId);
+          if (!meta?.mrp || meta.mrp <= 0) continue;
+          const billDiscShare = (billDiscount * it.lineTotal) / subtotal;
+          const effectiveUnitNet = (it.lineTotal - billDiscShare) / it.quantity;
+          if (effectiveUnitNet < meta.sellingPrice - 0.01) {
+            throw new BadRequestError(
+              `Bill discount drops "${it.productName}" to ₹${roundMoney(effectiveUnitNet)}, below minimum selling price ₹${meta.sellingPrice}`
+            );
+          }
+        }
+      }
       const grandTotal = roundMoney(Math.max(0, subtotal - billDiscount));
       const totalCost = roundMoney(
         computedItems.reduce((acc, it) => acc + (it.lineCost ?? 0), 0)

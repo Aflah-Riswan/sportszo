@@ -505,4 +505,109 @@ describe('BillService', () => {
     expect(edited.paymentBreakdown.upiAmount).toBe(500);
     expect(edited.customerName).toBe('Edited Customer');
   });
+
+  it('enforces MRP and minimum selling price range when variant has MRP set', async () => {
+    const { billRepo, stockMovementRepo } = createMocks();
+    const mrpVariantRepo = {
+      findById: vi.fn(async () => ({
+        _id: 'var-mrp',
+        productId: 'prod-1',
+        sku: 'SKU-MRP',
+        variantLabel: 'Senior / L',
+        attributes: {},
+        costPrice: 500,
+        mrp: 1000,
+        sellingPrice: 850,
+        stockQty: 10,
+        damagedQty: 0,
+        lowStockThreshold: 5,
+        isActive: true,
+        createdBy: 'owner-1',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })),
+      adjustStockAtomic: vi.fn(async () => ({
+        _id: 'var-mrp',
+        productId: 'prod-1',
+        stockQty: 9,
+      })),
+    } as unknown as IVariantRepository;
+
+    const service = new BillService(billRepo, mrpVariantRepo, stockMovementRepo);
+
+    // Rejects selling below minimum selling price (800 < 850)
+    await expect(
+      service.createBill(
+        {
+          items: [
+            {
+              productId: 'prod-1',
+              variantId: 'var-mrp',
+              productName: 'Pro Boots',
+              variantLabel: 'Senior / L',
+              quantity: 1,
+              unitPrice: 800,
+              itemDiscount: 0,
+              isCustomItem: false,
+            },
+          ],
+          billDiscount: 0,
+          paymentMethod: 'CASH',
+          paymentBreakdown: { cashAmount: 800, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+        },
+        'owner-1',
+        'Owner 1'
+      )
+    ).rejects.toThrow(/minimum selling price/i);
+
+    // Rejects billDiscount dropping net item price below minimum selling price (900 - 100 = 800 < 850)
+    await expect(
+      service.createBill(
+        {
+          items: [
+            {
+              productId: 'prod-1',
+              variantId: 'var-mrp',
+              productName: 'Pro Boots',
+              variantLabel: 'Senior / L',
+              quantity: 1,
+              unitPrice: 900,
+              itemDiscount: 0,
+              isCustomItem: false,
+            },
+          ],
+          billDiscount: 100,
+          paymentMethod: 'CASH',
+          paymentBreakdown: { cashAmount: 800, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+        },
+        'owner-1',
+        'Owner 1'
+      )
+    ).rejects.toThrow(/minimum selling price/i);
+
+    // Allows selling between sellingPrice and MRP (e.g. 920)
+    const bill = await service.createBill(
+      {
+        items: [
+          {
+            productId: 'prod-1',
+            variantId: 'var-mrp',
+            productName: 'Pro Boots',
+            variantLabel: 'Senior / L',
+            quantity: 1,
+            unitPrice: 920,
+            itemDiscount: 0,
+            isCustomItem: false,
+          },
+        ],
+        billDiscount: 0,
+        paymentMethod: 'CASH',
+        paymentBreakdown: { cashAmount: 920, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+      },
+      'owner-1',
+      'Owner 1'
+    );
+    expect(bill.grandTotal).toBe(920);
+    expect(bill.totalProfit).toBe(420);
+  });
 });

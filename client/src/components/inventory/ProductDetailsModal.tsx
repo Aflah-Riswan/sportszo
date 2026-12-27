@@ -170,7 +170,8 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                     <th className="text-left px-3.5 py-2.5 font-bold">Variant</th>
                     <th className="text-left px-3.5 py-2.5 font-bold">SKU / Barcode</th>
                     {!readOnly && <th className="text-right px-3.5 py-2.5 font-bold">Cost</th>}
-                    <th className="text-right px-3.5 py-2.5 font-bold">Selling</th>
+                    <th className="text-right px-3.5 py-2.5 font-bold">MRP</th>
+                    <th className="text-right px-3.5 py-2.5 font-bold">Min Sell</th>
                     {!readOnly && <th className="text-right px-3.5 py-2.5 font-bold">Margin</th>}
                     <th className="text-right px-3.5 py-2.5 font-bold">Stock</th>
                     <th className="text-right px-3.5 py-2.5 font-bold">Damaged</th>
@@ -200,6 +201,9 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                             {formatINR(costPrice)}
                           </td>
                         )}
+                        <td className="px-3.5 py-2.5 text-right font-semibold text-slate-700">
+                          {v.mrp && v.mrp > 0 ? formatINR(v.mrp) : '—'}
+                        </td>
                         <td className="px-3.5 py-2.5 text-right font-bold text-indigo-700">
                           {formatINR(v.sellingPrice)}
                         </td>

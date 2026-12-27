@@ -383,6 +383,52 @@ export class BillRepository
 
     pipeline.push(
       {
+        $addFields: {
+          billDiscShare: {
+            $cond: [
+              { $gt: ['$subtotal', 0] },
+              {
+                $multiply: [
+                  { $ifNull: ['$billDiscount', 0] },
+                  { $divide: ['$items.lineTotal', '$subtotal'] },
+                ],
+              },
+              0,
+            ],
+          },
+          billRefundShare: {
+            $cond: [
+              { $gt: ['$subtotal', 0] },
+              {
+                $multiply: [
+                  { $ifNull: ['$refundTotal', 0] },
+                  { $divide: ['$items.lineTotal', '$subtotal'] },
+                ],
+              },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $addFields: {
+          netLineSales: {
+            $max: [
+              0,
+              {
+                $subtract: [
+                  '$items.lineTotal',
+                  { $add: ['$billDiscShare', '$billRefundShare'] },
+                ],
+              },
+            ],
+          },
+          netLineDiscount: {
+            $add: [{ $ifNull: ['$items.itemDiscount', 0] }, '$billDiscShare'],
+          },
+        },
+      },
+      {
         $group: {
           _id: {
             productId: { $ifNull: [{ $toString: '$items.productId' }, ''] },
@@ -392,10 +438,14 @@ export class BillRepository
           },
           categoryName: { $first: { $ifNull: ['$categoryDoc.name', 'Custom / Uncategorized'] } },
           qtySold: { $sum: '$items.quantity' },
-          totalSales: { $sum: '$items.lineTotal' },
+          totalSales: { $sum: { $round: ['$netLineSales', 2] } },
           totalCost: { $sum: { $ifNull: ['$items.lineCost', 0] } },
-          totalDiscount: { $sum: { $ifNull: ['$items.itemDiscount', 0] } },
-          totalProfit: { $sum: { $ifNull: ['$items.lineProfit', 0] } },
+          totalDiscount: { $sum: { $round: ['$netLineDiscount', 2] } },
+          totalProfit: {
+            $sum: {
+              $round: [{ $subtract: ['$netLineSales', { $ifNull: ['$items.lineCost', 0] }] }, 2],
+            },
+          },
           billIds: { $addToSet: '$_id' },
         },
       },
