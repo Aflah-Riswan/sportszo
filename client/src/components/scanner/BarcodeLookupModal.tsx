@@ -53,10 +53,17 @@ export const BarcodeLookupModal: React.FC<BarcodeLookupModalProps> = ({
               <p className="font-semibold text-slate-900">{variant.variantLabel}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Selling Price</p>
+              <p className="text-xs text-slate-500">MRP / Bill Price</p>
               <p className="font-bold text-lg text-emerald-700">
-                {formatINR(variant.sellingPrice)}
+                {formatINR(
+                  variant.mrp && variant.mrp > 0 ? variant.mrp : variant.sellingPrice
+                )}
               </p>
+              {variant.mrp && variant.mrp > variant.sellingPrice && (
+                <p className="text-[11px] text-amber-700 font-semibold">
+                  Min Sell: {formatINR(variant.sellingPrice)}
+                </p>
+              )}
             </div>
             <div>
               <p className="text-xs text-slate-500">SKU</p>

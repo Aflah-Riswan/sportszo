@@ -24,6 +24,7 @@ import {
   CreateExpenseDto,
   ReturnPurchaseItemDto,
   SoftDeleteExpenseDto,
+  UpdateExpenseDto,
 } from '../dtos/expense.dto';
 import { UpdateSettingsDto } from '../dtos/settings.dto';
 import {
@@ -160,6 +161,12 @@ export interface IExpenseService {
   softDeleteExpense(
     id: string,
     dto: SoftDeleteExpenseDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense>;
+  updateExpense(
+    id: string,
+    dto: UpdateExpenseDto,
     ownerId: string,
     ownerName: string
   ): Promise<IExpense>;

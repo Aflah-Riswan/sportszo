@@ -488,4 +488,110 @@ describe('ExpenseService', () => {
     expect(deleted.status).toBe('DELETED');
     expect(stockStore['var-s1'].stockQty).toBe(8);
   });
+
+  it('allows admin to edit shop expense and seller purchase items with stock delta', async () => {
+    const { expenseRepo, stockMovementRepo } = createRepoMocks();
+    const stockStore: Record<string, { stockQty: number; productId: string }> = {
+      'var-e1': { stockQty: 10, productId: 'prod-1' },
+    };
+
+    const variantRepo = {
+      findById: vi.fn(async (id: string) => {
+        const s = stockStore[id];
+        if (!s) return null;
+        return { _id: id, productId: s.productId, stockQty: s.stockQty, isActive: true };
+      }),
+      adjustStockAtomic: vi.fn(async (id: string, delta: number) => {
+        const s = stockStore[id];
+        if (!s) return null;
+        if (delta < 0 && s.stockQty < Math.abs(delta)) return null;
+        s.stockQty += delta;
+        return { _id: id, productId: s.productId, stockQty: s.stockQty };
+      }),
+      updateById: vi.fn(async () => null),
+    } as unknown as IVariantRepository;
+
+    const productRepo = {
+      findById: vi.fn(async () => ({ _id: 'prod-1', name: 'Match Socks' })),
+      updateById: vi.fn(async () => null),
+    } as unknown as IProductRepository;
+
+    const service = new ExpenseService(expenseRepo, variantRepo, productRepo, stockMovementRepo);
+
+    // 1. Edit standard shop expense
+    const shopExp = await service.createExpense(
+      {
+        title: 'December Electricity',
+        category: 'ELECTRICITY',
+        amount: 1200,
+        paymentMethod: 'CASH',
+        paidTo: 'KSEB',
+      },
+      'admin-1',
+      'Rasheed'
+    );
+    const editedShop = await service.updateExpense(
+      shopExp._id,
+      {
+        title: 'December EB Bill',
+        category: 'RENT',
+        amount: 1450,
+        paymentMethod: 'UPI',
+        paidTo: 'KSEB Online',
+        notes: 'Updated after receipt check',
+      },
+      'admin-1',
+      'Rasheed'
+    );
+    expect(editedShop.title).toBe('December EB Bill');
+    expect(editedShop.category).toBe('RENT');
+    expect(editedShop.amount).toBe(1450);
+    expect(editedShop.totalAmount).toBe(1450);
+    expect(editedShop.cashPaidAmount).toBe(0);
+    expect(editedShop.upiPaidAmount).toBe(1450);
+
+    // 2. Edit seller purchase item quantity & unit price (syncs variant stock)
+    const purchase = await service.createExpense(
+      {
+        title: 'Socks Restock',
+        category: 'STOCK_PURCHASE',
+        supplierName: 'King Sports',
+        paymentMethod: 'CASH',
+        paidAmount: 1000,
+        items: [
+          {
+            itemName: 'Match Socks',
+            quantity: 10,
+            unitPrice: 100,
+            addToInventory: true,
+            inventoryMode: 'EXISTING',
+            productId: 'prod-1',
+            variantId: 'var-e1',
+          },
+        ],
+      },
+      'admin-1',
+      'Rasheed'
+    );
+    expect(stockStore['var-e1'].stockQty).toBe(20); // 10 + 10
+
+    const editedPurchase = await service.updateExpense(
+      purchase._id,
+      {
+        title: 'Socks Restock Corrected',
+        supplierName: 'King Sports Co',
+        paymentMethod: 'UPI',
+        items: [{ itemName: 'Match Socks', quantity: 6, unitPrice: 120 }],
+      },
+      'admin-1',
+      'Rasheed'
+    );
+    expect(editedPurchase.title).toBe('Socks Restock Corrected');
+    expect(editedPurchase.supplierName).toBe('King Sports Co');
+    expect(editedPurchase.grossAmount).toBe(720); // 6 * 120
+    expect(editedPurchase.totalAmount).toBe(720);
+    expect(editedPurchase.paidAmount).toBe(720);
+    expect(editedPurchase.upiPaidAmount).toBe(720);
+    expect(stockStore['var-e1'].stockQty).toBe(16); // 20 + (6 - 10)
+  });
 });

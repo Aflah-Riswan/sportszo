@@ -4,6 +4,7 @@ import {
   CreateExpenseDto,
   ReturnPurchaseItemDto,
   SoftDeleteExpenseDto,
+  UpdateExpenseDto,
 } from '../dtos/expense.dto';
 import { ExpenseCategory } from '../types/domain.types';
 import { ExpenseQueryFilter } from '../types/repository.types';
@@ -150,5 +151,15 @@ export class ExpenseController {
       req.owner!.name
     );
     res.status(200).json({ success: true, data: updated, message: 'Purchase marked as deleted' });
+  });
+
+  update = asyncHandler<AuthenticatedRequest>(async (req, res: Response) => {
+    const updated = await this.expenseService.updateExpense(
+      String(req.params.id),
+      req.body as UpdateExpenseDto,
+      req.owner!.id,
+      req.owner!.name
+    );
+    res.status(200).json({ success: true, data: updated });
   });
 }

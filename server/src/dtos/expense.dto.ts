@@ -69,7 +69,29 @@ export const softDeleteExpenseSchema = z.object({
   reason: z.string().trim().min(2, 'Reason is required').max(240).default('Marked as deleted'),
 });
 
+export const editExpenseItemSchema = z.object({
+  itemName: z.string().trim().min(1, 'Item name is required').max(140),
+  quantity: z.number().int().min(1, 'Quantity must be at least 1'),
+  unitPrice: z.number().min(0, 'Unit price cannot be negative'),
+});
+
+export const updateExpenseSchema = z.object({
+  title: z.string().trim().min(2, 'Expense title is required').max(140).optional(),
+  category: z
+    .enum(['ELECTRICITY', 'RENT', 'SALARY', 'MAINTENANCE', 'SPONSORSHIP', 'OTHER'])
+    .optional(),
+  amount: z.number().min(0).optional(),
+  sponsorCashAmount: z.number().min(0).optional(),
+  paymentMethod: z.enum(['CASH', 'UPI']).optional(),
+  expenseDate: z.string().optional(),
+  supplierName: z.string().trim().max(120).optional(),
+  paidTo: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(300).optional(),
+  items: z.array(editExpenseItemSchema).optional(),
+});
+
 export type CreateExpenseDto = z.infer<typeof createExpenseSchema>;
 export type AddPurchasePaymentDto = z.infer<typeof addPurchasePaymentSchema>;
 export type ReturnPurchaseItemDto = z.infer<typeof returnPurchaseItemSchema>;
 export type SoftDeleteExpenseDto = z.infer<typeof softDeleteExpenseSchema>;
+export type UpdateExpenseDto = z.infer<typeof updateExpenseSchema>;

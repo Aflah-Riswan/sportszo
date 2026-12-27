@@ -184,7 +184,7 @@ export const PosBillingPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 lg:h-[calc(100vh-3.5rem)] max-sm:pb-20">
+    <div className="flex flex-col lg:flex-row lg:items-start gap-5 max-sm:pb-20">
       {/* Left: Quick Add Controls + Recent Bills */}
       <div className="flex-1 flex flex-col min-w-0 gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -410,7 +410,9 @@ export const PosBillingPage: React.FC = () => {
                 </div>
               ) : (
                 searchResults.map((product) => {
-                  const prices = product.variants.map((v) => v.sellingPrice);
+                  const prices = product.variants.map((v) =>
+                    v.mrp && v.mrp > 0 ? v.mrp : v.sellingPrice
+                  );
                   const minPrice = prices.length ? Math.min(...prices) : 0;
                   const maxPrice = prices.length ? Math.max(...prices) : 0;
                   const totalStock = product.variants.reduce((s, v) => s + v.stockQty, 0);
@@ -523,7 +525,7 @@ export const PosBillingPage: React.FC = () => {
         )}
 
         {/* Recent Bills Section */}
-        <div className="flex-1 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col overflow-hidden">
+        <div className="min-h-[340px] bg-white rounded-3xl border border-slate-200/80 shadow-xs flex flex-col overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
             <div className="flex items-center gap-2">
               <ReceiptIndianRupee className="w-5 h-5 text-sky-600" />
@@ -656,7 +658,7 @@ export const PosBillingPage: React.FC = () => {
       </div>
 
       {/* Right: Always-Ready Current Bill Panel */}
-      <div className="hidden md:block md:w-[340px] xl:w-[370px] shrink-0">
+      <div className="hidden md:block md:w-[340px] xl:w-[370px] shrink-0 lg:sticky lg:top-4 lg:h-[calc(100vh-2.5rem)]">
         <CartPanel onCheckout={() => setShowCheckout(true)} />
       </div>
 

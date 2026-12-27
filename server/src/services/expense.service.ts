@@ -3,6 +3,7 @@ import {
   CreateExpenseDto,
   ReturnPurchaseItemDto,
   SoftDeleteExpenseDto,
+  UpdateExpenseDto,
 } from '../dtos/expense.dto';
 import {
   IExpense,
@@ -763,6 +764,285 @@ export class ExpenseService implements IExpenseService {
     });
 
     if (!updated) throw new NotFoundError('Purchase record not found');
+    return updated;
+  }
+
+  async updateExpense(
+    id: string,
+    dto: UpdateExpenseDto,
+    ownerId: string,
+    ownerName: string
+  ): Promise<IExpense> {
+    const existing = await this.expenseRepo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Expense record not found');
+    }
+    if (existing.status === 'DELETED') {
+      throw new BadRequestError('Cannot edit a deleted expense record');
+    }
+
+    const title = dto.title !== undefined ? dto.title.trim() : existing.title;
+    const expenseDate = dto.expenseDate ? new Date(dto.expenseDate) : existing.expenseDate;
+    const notes = dto.notes !== undefined ? dto.notes.trim() || undefined : existing.notes;
+    const paymentMethod = dto.paymentMethod ?? existing.paymentMethod;
+    const supplierName =
+      dto.supplierName !== undefined ? dto.supplierName.trim() || undefined : existing.supplierName;
+    const paidTo = dto.paidTo !== undefined ? dto.paidTo.trim() || undefined : existing.paidTo;
+
+    if (existing.category === 'SPONSORSHIP') {
+      const hasItems = (existing.items?.length ?? 0) > 0;
+      const itemsCostTotal = roundMoney(
+        (existing.items ?? []).reduce((s, it) => s + it.lineTotal, 0)
+      );
+      const cashExtra = hasItems
+        ? roundMoney(
+            Math.max(
+              0,
+              dto.sponsorCashAmount ?? dto.amount ?? existing.sponsorCashAmount ?? 0
+            )
+          )
+        : roundMoney(
+            Math.max(
+              0,
+              dto.amount ?? dto.sponsorCashAmount ?? existing.sponsorCashAmount ?? existing.amount
+            )
+          );
+
+      if (!hasItems && cashExtra <= 0) {
+        throw new BadRequestError('Sponsorship amount must be greater than 0');
+      }
+
+      const totalExpense = roundMoney(itemsCostTotal + cashExtra);
+      const sponsorType: 'CASH' | 'PRODUCT' | 'BOTH' =
+        hasItems && cashExtra > 0 ? 'BOTH' : hasItems ? 'PRODUCT' : 'CASH';
+
+      const payments: IPurchasePayment[] =
+        cashExtra > 0
+          ? [
+              {
+                amount: cashExtra,
+                paymentMethod,
+                paidAt: expenseDate,
+                recordedBy: ownerId,
+                recordedByName: ownerName,
+                note: sponsorType === 'BOTH' ? 'Cash given with sponsored items' : 'Cash sponsorship',
+              },
+            ]
+          : [];
+
+      const updated = await this.expenseRepo.updateById(id, {
+        title,
+        sponsorType,
+        sponsorCashAmount: cashExtra,
+        amount: totalExpense,
+        grossAmount: totalExpense,
+        totalAmount: totalExpense,
+        paidAmount: totalExpense,
+        remainingAmount: 0,
+        cashPaidAmount: paymentMethod === 'CASH' ? cashExtra : 0,
+        upiPaidAmount: paymentMethod === 'UPI' ? cashExtra : 0,
+        paymentMethod,
+        payments,
+        expenseDate,
+        paidTo,
+        notes,
+      });
+      if (!updated) throw new NotFoundError('Expense record not found');
+      return updated;
+    }
+
+    if (existing.category === 'STOCK_PURCHASE') {
+      let nextItems = existing.items ? [...existing.items] : [];
+      const adjustedDeltas: Array<{
+        variantId: string;
+        productId: string;
+        delta: number;
+        prevStock: number;
+        newStock: number;
+        label: string;
+      }> = [];
+
+      if (dto.items && existing.items && existing.items.length > 0) {
+        if (dto.items.length !== existing.items.length) {
+          throw new BadRequestError('Purchase item count cannot be changed when editing');
+        }
+
+        // Pre-validate item quantities and stock availability before mutating
+        for (let i = 0; i < existing.items.length; i++) {
+          const prev = existing.items[i];
+          const next = dto.items[i];
+          const returnedQty = prev.returnedQty ?? 0;
+          if (next.quantity < returnedQty) {
+            throw new BadRequestError(
+              `Quantity for "${next.itemName}" cannot be less than returned qty (${returnedQty})`
+            );
+          }
+          const delta = next.quantity - prev.quantity;
+          if (prev.variantId && delta < 0) {
+            const variant = await this.variantRepo.findById(prev.variantId);
+            if (variant && variant.stockQty < Math.abs(delta)) {
+              throw new BadRequestError(
+                `Cannot reduce "${next.itemName}" by ${Math.abs(delta)} because current stock is ${variant.stockQty}`
+              );
+            }
+          }
+        }
+
+        try {
+          nextItems = [];
+          for (let i = 0; i < existing.items.length; i++) {
+            const prev = existing.items[i];
+            const next = dto.items[i];
+            const delta = next.quantity - prev.quantity;
+
+            if (prev.variantId && delta !== 0) {
+              const variant = await this.variantRepo.findById(prev.variantId);
+              if (variant) {
+                const updatedVariant = await this.variantRepo.adjustStockAtomic(variant._id, delta);
+                if (!updatedVariant) {
+                  throw new BadRequestError(`Failed to adjust stock for "${next.itemName}"`);
+                }
+                adjustedDeltas.push({
+                  variantId: variant._id,
+                  productId: variant.productId,
+                  delta,
+                  prevStock: variant.stockQty,
+                  newStock: updatedVariant.stockQty,
+                  label: `${next.itemName} (qty ${prev.quantity} -> ${next.quantity})`,
+                });
+              }
+            }
+
+            nextItems.push({
+              ...prev,
+              itemName: next.itemName.trim(),
+              quantity: next.quantity,
+              unitPrice: roundMoney(next.unitPrice),
+              lineTotal: roundMoney(next.quantity * next.unitPrice),
+            });
+          }
+
+          for (const adj of adjustedDeltas) {
+            await this.stockMovementRepo.create({
+              variantId: adj.variantId,
+              productId: adj.productId,
+              type: 'ADJUSTMENT',
+              quantityChange: adj.delta,
+              previousStock: adj.prevStock,
+              newStock: adj.newStock,
+              reason: `Purchase edited (${title}): ${adj.label}`,
+              performedBy: ownerId,
+              performedByName: ownerName,
+            });
+          }
+        } catch (err) {
+          for (const adj of adjustedDeltas) {
+            await this.variantRepo.adjustStockAtomic(adj.variantId, -adj.delta);
+          }
+          throw err;
+        }
+      }
+
+      const returnedTotal = roundMoney(existing.returnedAmount ?? 0);
+      const grossAmount =
+        nextItems.length > 0
+          ? roundMoney(nextItems.reduce((s, it) => s + it.lineTotal, 0))
+          : roundMoney(dto.amount ?? existing.grossAmount ?? existing.totalAmount ?? existing.amount);
+
+      if (grossAmount <= 0) {
+        throw new BadRequestError('Total purchase amount must be greater than 0');
+      }
+
+      const totalAmount = roundMoney(Math.max(0, grossAmount - returnedTotal));
+      const existingPayments = existing.payments ? [...existing.payments] : [];
+      const wasPaidInFullSingle =
+        existingPayments.length <= 1 && (existing.remainingAmount ?? 0) === 0;
+
+      let paidAmount = roundMoney(existing.paidAmount ?? existing.amount);
+      let cashPaidAmount = roundMoney(existing.cashPaidAmount ?? 0);
+      let upiPaidAmount = roundMoney(existing.upiPaidAmount ?? 0);
+      let payments = existingPayments;
+
+      if (wasPaidInFullSingle) {
+        paidAmount = totalAmount;
+        cashPaidAmount = paymentMethod === 'CASH' ? paidAmount : 0;
+        upiPaidAmount = paymentMethod === 'UPI' ? paidAmount : 0;
+        payments =
+          paidAmount > 0
+            ? [
+                {
+                  amount: paidAmount,
+                  paymentMethod,
+                  paidAt: expenseDate,
+                  recordedBy: ownerId,
+                  recordedByName: ownerName,
+                  note: existingPayments[0]?.note || 'Paid in full',
+                },
+              ]
+            : [];
+      } else if (existingPayments.length === 1 && dto.paymentMethod && dto.paymentMethod !== existing.paymentMethod) {
+        const singleAmt = roundMoney(existingPayments[0].amount);
+        payments = [{ ...existingPayments[0], paymentMethod }];
+        cashPaidAmount = paymentMethod === 'CASH' ? singleAmt : 0;
+        upiPaidAmount = paymentMethod === 'UPI' ? singleAmt : 0;
+      }
+
+      const remainingAmount = roundMoney(Math.max(0, totalAmount - paidAmount));
+
+      const updated = await this.expenseRepo.updateById(id, {
+        title,
+        supplierName,
+        expenseDate,
+        paymentMethod,
+        notes,
+        items: nextItems,
+        grossAmount,
+        totalAmount,
+        amount: paidAmount,
+        paidAmount,
+        remainingAmount,
+        cashPaidAmount,
+        upiPaidAmount,
+        payments,
+      });
+      if (!updated) throw new NotFoundError('Expense record not found');
+      return updated;
+    }
+
+    // Standard Shop Expense (ELECTRICITY, RENT, SALARY, MAINTENANCE, OTHER)
+    const nextCategory = dto.category ?? existing.category;
+    const nextAmount =
+      dto.amount !== undefined ? roundMoney(dto.amount) : roundMoney(existing.amount);
+    if (nextAmount <= 0) {
+      throw new BadRequestError('Expense amount must be greater than 0');
+    }
+
+    const updated = await this.expenseRepo.updateById(id, {
+      title,
+      category: nextCategory,
+      amount: nextAmount,
+      grossAmount: nextAmount,
+      totalAmount: nextAmount,
+      paidAmount: nextAmount,
+      remainingAmount: 0,
+      cashPaidAmount: paymentMethod === 'CASH' ? nextAmount : 0,
+      upiPaidAmount: paymentMethod === 'UPI' ? nextAmount : 0,
+      paymentMethod,
+      payments: [
+        {
+          amount: nextAmount,
+          paymentMethod,
+          paidAt: expenseDate,
+          recordedBy: ownerId,
+          recordedByName: ownerName,
+          note: 'Edited expense',
+        },
+      ],
+      expenseDate,
+      paidTo,
+      notes,
+    });
+    if (!updated) throw new NotFoundError('Expense record not found');
     return updated;
   }
 }

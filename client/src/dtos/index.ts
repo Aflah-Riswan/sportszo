@@ -175,3 +175,22 @@ export interface ReturnPurchaseItemDto {
   quantity: number;
   reason: string;
 }
+
+export interface EditExpenseItemDto {
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface UpdateExpenseDto {
+  title?: string;
+  category?: 'ELECTRICITY' | 'RENT' | 'SALARY' | 'MAINTENANCE' | 'SPONSORSHIP' | 'OTHER';
+  amount?: number;
+  sponsorCashAmount?: number;
+  paymentMethod?: 'CASH' | 'UPI';
+  expenseDate?: string;
+  supplierName?: string;
+  paidTo?: string;
+  notes?: string;
+  items?: EditExpenseItemDto[];
+}

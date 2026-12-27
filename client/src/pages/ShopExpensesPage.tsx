@@ -8,6 +8,7 @@ import {
   Gift,
   Home,
   Package,
+  Pencil,
   Plus,
   Receipt,
   Search,
@@ -152,6 +153,18 @@ export const ShopExpensesPage: React.FC = () => {
   const [deleteReason, setDeleteReason] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Edit Expense Modal (Admin only)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [editCategory, setEditCategory] = useState<ShopExpenseCat>('ELECTRICITY');
+  const [editTitle, setEditTitle] = useState('');
+  const [editPaidTo, setEditPaidTo] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editMethod, setEditMethod] = useState<'CASH' | 'UPI'>('CASH');
+  const [editDate, setEditDate] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -390,6 +403,66 @@ export const ShopExpensesPage: React.FC = () => {
       setActionError(err instanceof Error ? err.message : 'Failed to mark deleted');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const openEditModal = (exp: Expense) => {
+    setEditingExpense(exp);
+    const cat = SHOP_EXPENSE_CATEGORIES.some((c) => c.value === exp.category)
+      ? (exp.category as ShopExpenseCat)
+      : 'OTHER';
+    setEditCategory(cat);
+    setEditTitle(exp.title);
+    setEditPaidTo(exp.paidTo || '');
+    if (exp.category === 'SPONSORSHIP') {
+      const hasItems = (exp.items?.length ?? 0) > 0;
+      setEditAmount(String(hasItems ? exp.sponsorCashAmount ?? 0 : exp.sponsorCashAmount ?? exp.amount));
+    } else {
+      setEditAmount(String(exp.paidAmount ?? exp.amount));
+    }
+    setEditMethod(exp.paymentMethod);
+    setEditDate(new Date(exp.expenseDate).toISOString().slice(0, 10));
+    setEditNotes(exp.notes || '');
+    setEditError(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingExpense) return;
+    setEditError(null);
+    if (editTitle.trim().length < 2) {
+      setEditError('Please enter a valid expense title.');
+      return;
+    }
+
+    const isSponsor = editingExpense.category === 'SPONSORSHIP';
+    const hasSponsorItems = isSponsor && (editingExpense.items?.length ?? 0) > 0;
+    const numericAmt = Number(editAmount || 0);
+    if ((!isSponsor || !hasSponsorItems) && (!Number.isFinite(numericAmt) || numericAmt <= 0)) {
+      setEditError('Please enter an amount greater than 0.');
+      return;
+    }
+    if (hasSponsorItems && (!Number.isFinite(numericAmt) || numericAmt < 0)) {
+      setEditError('Extra cash amount cannot be negative.');
+      return;
+    }
+
+    setEditBusy(true);
+    try {
+      await expenseApi.update(editingExpense._id, {
+        title: editTitle.trim(),
+        ...(isSponsor ? { sponsorCashAmount: numericAmt } : { category: editCategory, amount: numericAmt }),
+        paymentMethod: editMethod,
+        expenseDate: editDate || undefined,
+        paidTo: editPaidTo.trim(),
+        notes: editNotes.trim(),
+      });
+      setEditingExpense(null);
+      await loadExpenses();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update expense');
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -735,17 +808,26 @@ export const ShopExpensesPage: React.FC = () => {
                       )}
 
                       {isAdmin && !isDeleted && (
-                        <button
-                          onClick={() => {
-                            setDeletingExpense(exp);
-                            setDeleteReason('');
-                            setActionError(null);
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Mark Deleted</span>
-                        </button>
+                        <>
+                          <button
+                            onClick={() => openEditModal(exp)}
+                            className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-bold flex items-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setDeletingExpense(exp);
+                              setDeleteReason('');
+                              setActionError(null);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Mark Deleted</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -1090,6 +1172,159 @@ export const ShopExpensesPage: React.FC = () => {
                   className="px-6 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm"
                 >
                   {saving ? 'Saving...' : 'Save Expense'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Shop Expense Modal (Admin Only) */}
+      {editingExpense && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 bg-gradient-to-r from-sky-700 to-indigo-700 text-white flex items-center justify-between">
+              <h3 className="font-bold text-base">Edit Expense (Admin)</h3>
+              <button
+                onClick={() => setEditingExpense(null)}
+                className="p-1.5 rounded-xl text-sky-100 hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {editError}
+                </div>
+              )}
+
+              {editingExpense.category !== 'SPONSORSHIP' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value as ShopExpenseCat)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-semibold"
+                  >
+                    {SHOP_EXPENSE_CATEGORIES.filter((c) => c.value !== 'SPONSORSHIP').map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {editingExpense.category === 'SPONSORSHIP' &&
+                editingExpense.items &&
+                editingExpense.items.length > 0 && (
+                  <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 text-xs text-pink-900 space-y-1">
+                    <p className="font-bold">Sponsored Items (stock already deducted):</p>
+                    {editingExpense.items.map((it, idx) => (
+                      <p key={idx}>
+                        • {it.quantity}× {it.itemName} ({formatINR(it.lineTotal)})
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {editingExpense.category === 'SPONSORSHIP' &&
+                    (editingExpense.items?.length ?? 0) > 0
+                      ? 'Extra Cash Given (₹)'
+                      : 'Amount (₹) *'}
+                  </label>
+                  <input
+                    type="number"
+                    min={
+                      editingExpense.category === 'SPONSORSHIP' &&
+                      (editingExpense.items?.length ?? 0) > 0
+                        ? 0
+                        : 1
+                    }
+                    step="0.01"
+                    required
+                    value={editAmount}
+                    onChange={(e) => setEditAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={editMethod}
+                    onChange={(e) => setEditMethod(e.target.value as 'CASH' | 'UPI')}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+                  >
+                    <option value="CASH">Hand Cash</option>
+                    <option value="UPI">QR Code</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Paid To</label>
+                  <input
+                    type="text"
+                    value={editPaidTo}
+                    onChange={(e) => setEditPaidTo(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingExpense(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editBusy}
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-bold"
+                >
+                  {editBusy ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

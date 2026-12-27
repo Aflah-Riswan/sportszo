@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   PackageCheck,
+  Pencil,
   Plus,
   QrCode,
   RotateCcw,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SellerPurchaseModal } from '../components/expenses/SellerPurchaseModal';
+import { useAuth } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { expenseApi } from '../services/expense.service';
 import { inventoryApi } from '../services/inventory.service';
@@ -32,6 +34,7 @@ const EXPENSE_CATEGORIES: Array<{ value: ExpenseCategory; label: string }> = [
 ];
 
 export const ExpensesPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -80,6 +83,20 @@ export const ExpensesPage: React.FC = () => {
   // Mark as Deleted Modal
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
+
+  // Edit Seller Purchase Modal (Admin only)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editSupplier, setEditSupplier] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editMethod, setEditMethod] = useState<'CASH' | 'UPI'>('CASH');
+  const [editNotes, setEditNotes] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editItems, setEditItems] = useState<
+    Array<{ itemName: string; quantity: string; unitPrice: string; returnedQty: number }>
+  >([]);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -206,6 +223,88 @@ export const ExpensesPage: React.FC = () => {
       setActionError(err instanceof Error ? err.message : 'Failed to mark deleted');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const openEditPurchaseModal = (exp: Expense) => {
+    setEditingExpense(exp);
+    setEditTitle(exp.title);
+    setEditSupplier(exp.supplierName || '');
+    setEditDate(new Date(exp.expenseDate).toISOString().slice(0, 10));
+    setEditMethod(exp.paymentMethod);
+    setEditNotes(exp.notes || '');
+    setEditAmount(String(exp.grossAmount ?? exp.totalAmount ?? exp.amount));
+    setEditItems(
+      (exp.items ?? []).map((it) => ({
+        itemName: it.itemName,
+        quantity: String(it.quantity),
+        unitPrice: String(it.unitPrice),
+        returnedQty: it.returnedQty ?? 0,
+      }))
+    );
+    setEditError(null);
+  };
+
+  const handleConfirmEditPurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingExpense) return;
+    setEditError(null);
+    if (editTitle.trim().length < 2) {
+      setEditError('Please enter a purchase title');
+      return;
+    }
+
+    const hasItems = editItems.length > 0;
+    const parsedItems = editItems.map((it) => ({
+      itemName: it.itemName.trim(),
+      quantity: Math.max(1, parseInt(it.quantity, 10) || 0),
+      unitPrice: Math.max(0, Number(it.unitPrice) || 0),
+      returnedQty: it.returnedQty,
+    }));
+
+    if (hasItems) {
+      for (const it of parsedItems) {
+        if (!it.itemName) {
+          setEditError('Every item must have a name');
+          return;
+        }
+        if (it.quantity < it.returnedQty) {
+          setEditError(`Quantity for "${it.itemName}" cannot be less than returned (${it.returnedQty})`);
+          return;
+        }
+      }
+    }
+
+    const legacyAmount = Number(editAmount || 0);
+    if (!hasItems && (!Number.isFinite(legacyAmount) || legacyAmount <= 0)) {
+      setEditError('Total purchase amount must be greater than 0');
+      return;
+    }
+
+    setEditBusy(true);
+    try {
+      await expenseApi.update(editingExpense._id, {
+        title: editTitle.trim(),
+        supplierName: editSupplier.trim(),
+        expenseDate: editDate || undefined,
+        paymentMethod: editMethod,
+        notes: editNotes.trim(),
+        ...(hasItems
+          ? {
+              items: parsedItems.map(({ itemName, quantity, unitPrice }) => ({
+                itemName,
+                quantity,
+                unitPrice,
+              })),
+            }
+          : { amount: legacyAmount }),
+      });
+      setEditingExpense(null);
+      await loadExpenses();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update purchase');
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -541,19 +640,29 @@ export const ExpensesPage: React.FC = () => {
                           <span>Return Items</span>
                         </button>
                       )}
-                      {!isDeleted && (
-                        <button
-                          onClick={() => {
-                            setDeletingExpense(exp);
-                            setDeleteReason('');
-                            setActionError(null);
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1"
-                          title="Mark as Deleted (records remain archived)"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Mark Deleted</span>
-                        </button>
+                      {isAdmin && !isDeleted && (
+                        <>
+                          <button
+                            onClick={() => openEditPurchaseModal(exp)}
+                            className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-bold flex items-center justify-center gap-1"
+                            title="Edit purchase details"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setDeletingExpense(exp);
+                              setDeleteReason('');
+                              setActionError(null);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1"
+                            title="Mark as Deleted (records remain archived)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Mark Deleted</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -903,6 +1012,205 @@ export const ExpensesPage: React.FC = () => {
                   className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold"
                 >
                   {actionBusy ? 'Saving...' : 'Confirm Return'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Purchase Modal (Admin Only) */}
+      {editingExpense && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 bg-gradient-to-r from-sky-700 to-indigo-700 text-white flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">Edit Seller Purchase (Admin)</h3>
+                <p className="text-[11px] text-sky-100">
+                  Changes to linked item quantities also update inventory stock automatically
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingExpense(null)}
+                className="p-1.5 rounded-xl text-sky-100 hover:bg-white/15"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={handleConfirmEditPurchase}
+              className="p-6 space-y-4 max-h-[82vh] overflow-y-auto"
+            >
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Purchase Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Seller / Supplier Name
+                  </label>
+                  <input
+                    type="text"
+                    value={editSupplier}
+                    onChange={(e) => setEditSupplier(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={editMethod}
+                    onChange={(e) => setEditMethod(e.target.value as 'CASH' | 'UPI')}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                  >
+                    <option value="CASH">Hand Cash</option>
+                    <option value="UPI">QR Code</option>
+                  </select>
+                </div>
+              </div>
+
+              {editItems.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700">Purchased Items</label>
+                    <span className="text-xs font-extrabold text-slate-900">
+                      New Gross:{' '}
+                      {formatINR(
+                        editItems.reduce(
+                          (s, it) =>
+                            s +
+                            Math.max(1, parseInt(it.quantity, 10) || 0) *
+                              Math.max(0, Number(it.unitPrice) || 0),
+                          0
+                        )
+                      )}
+                    </span>
+                  </div>
+                  <div className="space-y-2 rounded-2xl border border-slate-200 p-3 bg-slate-50/70">
+                    {editItems.map((it, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                        <div className="col-span-6">
+                          <input
+                            type="text"
+                            value={it.itemName}
+                            onChange={(e) =>
+                              setEditItems((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx ? { ...row, itemName: e.target.value } : row
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
+                            placeholder="Item name"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="number"
+                            min={Math.max(1, it.returnedQty)}
+                            value={it.quantity}
+                            onChange={(e) =>
+                              setEditItems((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx ? { ...row, quantity: e.target.value } : row
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-bold"
+                            title="Quantity"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={it.unitPrice}
+                            onChange={(e) =>
+                              setEditItems((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx ? { ...row, unitPrice: e.target.value } : row
+                                )
+                              )
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-bold"
+                            title="Unit price"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Amount (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    step="0.01"
+                    required
+                    value={editAmount}
+                    onChange={(e) => setEditAmount(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingExpense(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editBusy}
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-bold"
+                >
+                  {editBusy ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

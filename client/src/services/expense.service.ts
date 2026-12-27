@@ -2,6 +2,7 @@ import {
   AddPurchasePaymentDto,
   CreateExpenseDto,
   ReturnPurchaseItemDto,
+  UpdateExpenseDto,
 } from '../dtos';
 import { Expense, ExpenseCategory, ExpenseSummary } from '../types';
 import { apiRequest } from './api.client';
@@ -62,5 +63,11 @@ export const expenseApi = {
     apiRequest<Expense>(`/expenses/${id}/delete`, {
       method: 'POST',
       body: JSON.stringify({ reason }),
+    }),
+
+  update: (id: string, dto: UpdateExpenseDto) =>
+    apiRequest<Expense>(`/expenses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
     }),
 };
