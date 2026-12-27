@@ -474,4 +474,26 @@ export class BillRepository
 
     return this.model.aggregate(pipeline);
   }
+
+  async claimForVoid(
+    id: string,
+    meta: { voidedBy: string; voidedAt: Date; voidReason: string }
+  ): Promise<IBill | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const doc = await this.model
+      .findOneAndUpdate(
+        { _id: id, status: 'COMPLETED' },
+        {
+          $set: {
+            status: 'VOIDED',
+            voidedBy: meta.voidedBy,
+            voidedAt: meta.voidedAt,
+            voidReason: meta.voidReason,
+          },
+        },
+        { new: true }
+      )
+      .lean();
+    return doc ? this.toDomain(doc) : null;
+  }
 }

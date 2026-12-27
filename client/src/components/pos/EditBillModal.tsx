@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Banknote,
   CheckCircle2,
@@ -87,6 +87,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
   const [customQty, setCustomQty] = useState('1');
 
   const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -244,6 +245,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saveLockRef.current) return;
     setError(null);
 
     if (items.length === 0) {
@@ -282,6 +284,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       }
     }
 
+    saveLockRef.current = true;
     setSaving(true);
     try {
       const updated = await billApi.updateBill(bill._id, {
@@ -339,6 +342,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update bill');
     } finally {
+      saveLockRef.current = false;
       setSaving(false);
     }
   };

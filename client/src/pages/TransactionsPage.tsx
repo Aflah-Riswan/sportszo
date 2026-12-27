@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Ban,
@@ -79,6 +79,9 @@ export const TransactionsPage: React.FC = () => {
   const [settlingBill, setSettlingBill] = useState<Bill | null>(null);
   const [voidingBill, setVoidingBill] = useState<Bill | null>(null);
   const [voidReason, setVoidReason] = useState('');
+  const [voidBusy, setVoidBusy] = useState(false);
+  const [voidError, setVoidError] = useState<string | null>(null);
+  const voidLockRef = useRef(false);
 
   useEffect(() => {
     if (isAdmin) {
@@ -132,11 +135,21 @@ export const TransactionsPage: React.FC = () => {
 
   const handleVoidConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!voidingBill || !voidReason.trim()) return;
-    await billApi.voidBill(voidingBill._id, voidReason.trim());
-    setVoidingBill(null);
-    setVoidReason('');
-    loadTransactions();
+    if (!voidingBill || !voidReason.trim() || voidLockRef.current) return;
+    voidLockRef.current = true;
+    setVoidBusy(true);
+    setVoidError(null);
+    try {
+      await billApi.voidBill(voidingBill._id, voidReason.trim());
+      setVoidingBill(null);
+      setVoidReason('');
+      await loadTransactions();
+    } catch (err) {
+      setVoidError(err instanceof Error ? err.message : 'Failed to void bill');
+    } finally {
+      voidLockRef.current = false;
+      setVoidBusy(false);
+    }
   };
 
   const activeFilterLabel =
@@ -546,11 +559,14 @@ export const TransactionsPage: React.FC = () => {
 
                   {isAdmin && bill.status === 'COMPLETED' && (
                     <button
+                      disabled={voidBusy}
                       onClick={() => {
+                        if (voidBusy) return;
                         setVoidingBill(bill);
                         setVoidReason('');
+                        setVoidError(null);
                       }}
-                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 shrink-0"
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-600 shrink-0"
                       title="Void Bill & Restore Stock"
                     >
                       <Ban className="w-4 h-4" />
@@ -573,6 +589,11 @@ export const TransactionsPage: React.FC = () => {
             <h3 className="font-bold text-lg text-slate-900">
               Void Bill {voidingBill.billNumber}?
             </h3>
+            {voidError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                {voidError}
+              </div>
+            )}
             <p className="text-xs text-slate-600">
               Voiding this bill excludes it from revenue totals and returns all item quantities
               back to inventory stock.
@@ -585,25 +606,30 @@ export const TransactionsPage: React.FC = () => {
                 type="text"
                 required
                 minLength={3}
+                disabled={voidBusy}
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
                 placeholder="e.g. Wrong entry / Customer returned"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm disabled:bg-slate-100"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setVoidingBill(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"
+                disabled={voidBusy}
+                onClick={() => {
+                  if (!voidBusy) setVoidingBill(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl border border-slate-300 disabled:opacity-50 text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold"
+                disabled={voidBusy}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold"
               >
-                Confirm Void
+                {voidBusy ? 'Voiding...' : 'Confirm Void'}
               </button>
             </div>
           </form>

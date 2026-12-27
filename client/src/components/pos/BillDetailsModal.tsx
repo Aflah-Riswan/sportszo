@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -41,6 +41,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
   const [refundAmount, setRefundAmount] = useState('0');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const returnLockRef = useRef(false);
   const [returnError, setReturnError] = useState<string | null>(null);
 
   if (!bill) return null;
@@ -70,7 +71,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
 
   const handleConfirmReturn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (returnItemIdx === null) return;
+    if (returnItemIdx === null || returnLockRef.current) return;
     setReturnError(null);
     if (reason.trim().length < 2) {
       setReturnError('Please enter a short reason for this return / damage');
@@ -78,6 +79,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
     }
 
     const qtyNum = Math.max(1, parseInt(returnQty, 10) || 1);
+    returnLockRef.current = true;
     setBusy(true);
     try {
       const updated = await billApi.recordCustomerReturn(bill._id, {
@@ -93,6 +95,7 @@ export const BillDetailsModal: React.FC<BillDetailsModalProps> = ({
     } catch (err) {
       setReturnError(err instanceof Error ? err.message : 'Failed to record return');
     } finally {
+      returnLockRef.current = false;
       setBusy(false);
     }
   };

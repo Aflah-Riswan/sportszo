@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Banknote, CheckCircle2, QrCode, Split, UserCheck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
@@ -44,6 +44,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,6 +90,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     setError(null);
 
     if (paymentMethod === 'CARE_OF' && !careOfName.trim()) {
@@ -109,6 +111,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const bill = await billApi.createBill({
@@ -169,6 +172,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout failed');
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };

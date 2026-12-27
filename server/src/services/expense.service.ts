@@ -694,6 +694,16 @@ export class ExpenseService implements IExpenseService {
       throw new BadRequestError('Purchase record is already marked as deleted');
     }
 
+    const claimed = await this.expenseRepo.claimForDelete(id, {
+      deletedAt: new Date(),
+      deletedBy: ownerId,
+      deletedByName: ownerName,
+      deleteReason: dto.reason,
+    });
+    if (!claimed) {
+      throw new BadRequestError('Purchase record is already marked as deleted');
+    }
+
     const deductVariantStock = async (
       vId: string | undefined,
       qty: number,
@@ -714,14 +724,14 @@ export class ExpenseService implements IExpenseService {
         quantityChange: -deductQty,
         previousStock: variant.stockQty,
         newStock: updatedVariant.stockQty,
-        reason: `Purchase deleted (${existing.title}): ${dto.reason} [${itemLabel}]`,
+        reason: `Purchase deleted (${claimed.title}): ${dto.reason} [${itemLabel}]`,
         performedBy: ownerId,
         performedByName: ownerName,
       });
     };
 
-    if (existing.category === 'SPONSORSHIP') {
-      for (const item of existing.items ?? []) {
+    if (claimed.category === 'SPONSORSHIP') {
+      for (const item of claimed.items ?? []) {
         if (!item.variantId || item.quantity <= 0) continue;
         const variant = await this.variantRepo.findById(item.variantId);
         if (!variant) continue;
@@ -734,37 +744,28 @@ export class ExpenseService implements IExpenseService {
           quantityChange: item.quantity,
           previousStock: variant.stockQty,
           newStock: restored.stockQty,
-          reason: `Sponsorship deleted (${existing.title}): ${dto.reason} [${item.itemName}]`,
+          reason: `Sponsorship deleted (${claimed.title}): ${dto.reason} [${item.itemName}]`,
           performedBy: ownerId,
           performedByName: ownerName,
         });
       }
     } else {
-      for (const item of existing.items ?? []) {
+      for (const item of claimed.items ?? []) {
         if (item.variantId && item.quantity > 0) {
           await deductVariantStock(item.variantId, item.quantity, item.itemName);
         }
       }
 
-      if (existing.variantId && (existing.quantityAdded ?? 0) > 0) {
+      if (claimed.variantId && (claimed.quantityAdded ?? 0) > 0) {
         await deductVariantStock(
-          existing.variantId,
-          existing.quantityAdded ?? 0,
-          existing.productName || existing.title
+          claimed.variantId,
+          claimed.quantityAdded ?? 0,
+          claimed.productName || claimed.title
         );
       }
     }
 
-    const updated = await this.expenseRepo.updateById(id, {
-      status: 'DELETED',
-      deletedAt: new Date(),
-      deletedBy: ownerId,
-      deletedByName: ownerName,
-      deleteReason: dto.reason,
-    });
-
-    if (!updated) throw new NotFoundError('Purchase record not found');
-    return updated;
+    return claimed;
   }
 
   async updateExpense(

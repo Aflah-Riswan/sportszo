@@ -39,6 +39,23 @@ describe('ExpenseService', () => {
         store.set(id, updated);
         return updated;
       }),
+      claimForDelete: vi.fn(
+        async (
+          id: string,
+          meta: {
+            deletedAt: Date;
+            deletedBy: string;
+            deletedByName: string;
+            deleteReason: string;
+          }
+        ) => {
+          const existing = store.get(id);
+          if (!existing || existing.status === 'DELETED') return null;
+          const updated = { ...existing, status: 'DELETED' as const, ...meta, updatedAt: new Date() };
+          store.set(id, updated);
+          return updated;
+        }
+      ),
       deleteById: vi.fn(),
     } as unknown as IExpenseRepository;
 

@@ -28,6 +28,17 @@ function createMocks() {
       billStore[id] = { ...billStore[id], ...data };
       return billStore[id];
     }),
+    claimForVoid: vi.fn(
+      async (id: string, meta: { voidedBy: string; voidedAt: Date; voidReason: string }) => {
+        if (!billStore[id] || billStore[id].status !== 'COMPLETED') return null;
+        billStore[id] = {
+          ...billStore[id],
+          status: 'VOIDED',
+          ...meta,
+        };
+        return billStore[id];
+      }
+    ),
     deleteById: vi.fn(),
   } as unknown as IBillRepository;
 
@@ -609,5 +620,111 @@ describe('BillService', () => {
     );
     expect(bill.grandTotal).toBe(920);
     expect(bill.totalProfit).toBe(420);
+  });
+
+  it('restores stock exactly once per item even when voidBill is called 3 times concurrently', async () => {
+    const bootTrouserBagStore: Record<string, { stockQty: number; productId: string }> = {
+      'var-boot': { stockQty: 5, productId: 'prod-boot' },
+      'var-trouser': { stockQty: 4, productId: 'prod-trouser' },
+      'var-bag': { stockQty: 3, productId: 'prod-bag' },
+    };
+
+    const billStore: Record<string, any> = {
+      'bill-3items': {
+        _id: 'bill-3items',
+        billNumber: 'INV-0099',
+        status: 'COMPLETED',
+        items: [
+          {
+            productId: 'prod-boot',
+            variantId: 'var-boot',
+            productName: 'Boot',
+            variantLabel: '8 / Black',
+            quantity: 1,
+            unitPrice: 1200,
+            itemDiscount: 0,
+            lineTotal: 1200,
+            isCustomItem: false,
+          },
+          {
+            productId: 'prod-trouser',
+            variantId: 'var-trouser',
+            productName: 'Trouser',
+            variantLabel: 'L / Navy',
+            quantity: 1,
+            unitPrice: 700,
+            itemDiscount: 0,
+            lineTotal: 700,
+            isCustomItem: false,
+          },
+          {
+            productId: 'prod-bag',
+            variantId: 'var-bag',
+            productName: 'Bag',
+            variantLabel: 'Standard',
+            quantity: 1,
+            unitPrice: 900,
+            itemDiscount: 0,
+            lineTotal: 900,
+            isCustomItem: false,
+          },
+        ],
+        subtotal: 2800,
+        billDiscount: 0,
+        grandTotal: 2800,
+        paymentMethod: 'CASH',
+        paymentBreakdown: { cashAmount: 2800, upiAmount: 0, bankAmount: 0, careOfAmount: 0 },
+      },
+    };
+
+    const concurrentBillRepo = {
+      findById: vi.fn(async (id: string) => {
+        await Promise.resolve();
+        return billStore[id] ?? null;
+      }),
+      claimForVoid: vi.fn(
+        async (id: string, meta: { voidedBy: string; voidedAt: Date; voidReason: string }) => {
+          const b = billStore[id];
+          if (!b || b.status !== 'COMPLETED') return null;
+          billStore[id] = { ...b, status: 'VOIDED', ...meta };
+          return billStore[id];
+        }
+      ),
+      updateById: vi.fn(),
+    } as unknown as IBillRepository;
+
+    const concurrentVariantRepo = {
+      findById: vi.fn(async (id: string) => {
+        const s = bootTrouserBagStore[id];
+        return s ? { _id: id, productId: s.productId, stockQty: s.stockQty } : null;
+      }),
+      adjustStockAtomic: vi.fn(async (id: string, delta: number) => {
+        const s = bootTrouserBagStore[id];
+        if (!s) return null;
+        s.stockQty += delta;
+        return { _id: id, productId: s.productId, stockQty: s.stockQty };
+      }),
+    } as unknown as IVariantRepository;
+
+    const stockMovementRepo = {
+      create: vi.fn(async (d) => ({ ...d, _id: 'mov-x', createdAt: new Date() })),
+    } as unknown as IStockMovementRepository;
+
+    const service = new BillService(concurrentBillRepo, concurrentVariantRepo, stockMovementRepo);
+
+    const results = await Promise.allSettled([
+      service.voidBill('bill-3items', { reason: 'Wrong bill' }, 'admin-1', 'Rasheed'),
+      service.voidBill('bill-3items', { reason: 'Wrong bill' }, 'admin-1', 'Rasheed'),
+      service.voidBill('bill-3items', { reason: 'Wrong bill' }, 'admin-1', 'Rasheed'),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+    expect(bootTrouserBagStore['var-boot'].stockQty).toBe(6); // 5 + 1 (not +3!)
+    expect(bootTrouserBagStore['var-trouser'].stockQty).toBe(5); // 4 + 1 (not +3!)
+    expect(bootTrouserBagStore['var-bag'].stockQty).toBe(4); // 3 + 1 (not +3!)
   });
 });

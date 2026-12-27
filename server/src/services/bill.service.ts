@@ -483,43 +483,74 @@ export class BillService implements IBillService {
     ownerId: string,
     ownerName: string
   ): Promise<IBill> {
-    const bill = await this.billRepo.findById(id);
-    if (!bill) throw new NotFoundError('Bill not found');
-    if (bill.status === 'VOIDED') {
+    const existing = await this.billRepo.findById(id);
+    if (!existing) throw new NotFoundError('Bill not found');
+    if (existing.status === 'VOIDED') {
       throw new BadRequestError('Bill is already voided');
     }
 
-    for (const item of bill.items) {
-      if (!item.variantId || item.isCustomItem) continue;
-      const existingVariant = await this.variantRepo.findById(item.variantId);
-      if (!existingVariant) continue;
-
-      const restored = await this.variantRepo.adjustStockAtomic(item.variantId, item.quantity);
-      if (restored) {
-        await this.stockMovementRepo.create({
-          variantId: item.variantId,
-          productId: existingVariant.productId,
-          type: 'VOID_RETURN',
-          quantityChange: item.quantity,
-          previousStock: existingVariant.stockQty,
-          newStock: restored.stockQty,
-          reason: `Bill ${bill.billNumber} voided: ${dto.reason}`,
-          referenceBillId: bill._id,
-          performedBy: ownerId,
-          performedByName: ownerName,
-        });
-      }
-    }
-
-    const updated = await this.billRepo.updateById(id, {
-      status: 'VOIDED',
+    // Atomically transition COMPLETED -> VOIDED first so concurrent/double-click requests cannot double-restore stock
+    const claimed = await this.billRepo.claimForVoid(id, {
       voidedBy: ownerId,
       voidedAt: new Date(),
       voidReason: dto.reason,
     });
+    if (!claimed) {
+      throw new BadRequestError('Bill is already voided');
+    }
 
-    if (!updated) throw new NotFoundError('Bill not found');
-    return updated;
+    const goodReturnedByIdx = new Map<number, number>();
+    for (const ret of claimed.customerReturns ?? []) {
+      if (ret.condition === 'GOOD' && ret.resolution === 'REFUND') {
+        goodReturnedByIdx.set(
+          ret.itemIndex,
+          (goodReturnedByIdx.get(ret.itemIndex) ?? 0) + ret.quantity
+        );
+      }
+    }
+
+    const restoredSoFar: Array<{ variantId: string; qty: number }> = [];
+    try {
+      for (let idx = 0; idx < claimed.items.length; idx++) {
+        const item = claimed.items[idx];
+        if (!item.variantId || item.isCustomItem) continue;
+        const qtyToRestore = Math.max(0, item.quantity - (goodReturnedByIdx.get(idx) ?? 0));
+        if (qtyToRestore <= 0) continue;
+
+        const existingVariant = await this.variantRepo.findById(item.variantId);
+        if (!existingVariant) continue;
+
+        const restored = await this.variantRepo.adjustStockAtomic(item.variantId, qtyToRestore);
+        if (restored) {
+          restoredSoFar.push({ variantId: item.variantId, qty: qtyToRestore });
+          await this.stockMovementRepo.create({
+            variantId: item.variantId,
+            productId: existingVariant.productId,
+            type: 'VOID_RETURN',
+            quantityChange: qtyToRestore,
+            previousStock: existingVariant.stockQty,
+            newStock: restored.stockQty,
+            reason: `Bill ${claimed.billNumber} voided: ${dto.reason}`,
+            referenceBillId: claimed._id,
+            performedBy: ownerId,
+            performedByName: ownerName,
+          });
+        }
+      }
+    } catch (err) {
+      for (const r of restoredSoFar) {
+        await this.variantRepo.adjustStockAtomic(r.variantId, -r.qty);
+      }
+      await this.billRepo.updateById(id, {
+        status: 'COMPLETED',
+        voidedBy: undefined,
+        voidedAt: undefined,
+        voidReason: undefined,
+      });
+      throw err;
+    }
+
+    return claimed;
   }
 
   async updateBill(

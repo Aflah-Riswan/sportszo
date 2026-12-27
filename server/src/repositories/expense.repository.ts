@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { ExpenseDocument, ExpenseModel } from '../models/expense.model';
 import { IExpense } from '../types/domain.types';
 import {
@@ -300,5 +301,33 @@ export class ExpenseRepository
         },
       },
     ]);
+  }
+
+  async claimForDelete(
+    id: string,
+    meta: {
+      deletedAt: Date;
+      deletedBy: string;
+      deletedByName: string;
+      deleteReason: string;
+    }
+  ): Promise<IExpense | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const doc = await this.model
+      .findOneAndUpdate(
+        { _id: id, status: { $ne: 'DELETED' } },
+        {
+          $set: {
+            status: 'DELETED',
+            deletedAt: meta.deletedAt,
+            deletedBy: meta.deletedBy,
+            deletedByName: meta.deletedByName,
+            deleteReason: meta.deleteReason,
+          },
+        },
+        { new: true }
+      )
+      .lean();
+    return doc ? this.mapExpenseDoc(doc as unknown as Record<string, unknown>) : null;
   }
 }

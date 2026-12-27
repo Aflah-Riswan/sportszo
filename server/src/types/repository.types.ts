@@ -166,6 +166,10 @@ export interface IBillRepository extends IBaseRepository<IBill> {
     }>
   >;
   getItemProfitBreakdown(filter: ProfitSummaryFilter): Promise<ItemProfitBreakdownRow[]>;
+  claimForVoid(
+    id: string,
+    meta: { voidedBy: string; voidedAt: Date; voidReason: string }
+  ): Promise<IBill | null>;
 }
 
 export interface ExpenseQueryFilter {
@@ -220,6 +224,15 @@ export interface IExpenseRepository extends IBaseRepository<IExpense> {
       expenseTotal: number;
     }>
   >;
+  claimForDelete(
+    id: string,
+    meta: {
+      deletedAt: Date;
+      deletedBy: string;
+      deletedByName: string;
+      deleteReason: string;
+    }
+  ): Promise<IExpense | null>;
 }
 
 export interface IStockMovementRepository {

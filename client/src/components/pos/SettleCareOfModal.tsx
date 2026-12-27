@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Banknote, CheckCircle2, QrCode, Split, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { billApi } from '../../services/bill.service';
@@ -23,6 +23,7 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
   const [upiId, setUpiId] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,6 +61,7 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saveLockRef.current) return;
     setError(null);
     if (method === 'SPLIT') {
       if (splitCashNum <= 0 || splitUpiNum <= 0) {
@@ -72,6 +74,7 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
       }
     }
 
+    saveLockRef.current = true;
     setSaving(true);
     try {
       await billApi.settleCareOf(
@@ -88,6 +91,7 @@ export const SettleCareOfModal: React.FC<SettleCareOfModalProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Settlement failed');
     } finally {
+      saveLockRef.current = false;
       setSaving(false);
     }
   };
